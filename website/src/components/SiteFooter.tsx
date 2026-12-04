@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { FramedImage } from './FramedImage';
 import { LogoMark } from './Logo';
 import { SITE } from '@/lib/site';
 
@@ -35,16 +34,28 @@ const COLUMNS = [
 
 export function SiteFooter() {
   return (
-    <footer className="mx-auto w-full max-w-none border-t border-rim/45">
+    <footer className="relative isolate mx-auto w-full max-w-none overflow-hidden border-t border-rim/45">
+      {/* The Offering fresco as a dimmed backdrop; it fades in from the page above so the links stay legible. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/brand/hero-fresco-1280.webp"
+        srcSet="/brand/hero-fresco-768.webp 768w, /brand/hero-fresco-1280.webp 1280w, /brand/hero-fresco-1920.webp 1920w"
+        sizes="100vw"
+        alt=""
+        width={1920}
+        height={1081}
+        loading="lazy"
+        className="absolute inset-0 -z-20 h-full w-full select-none object-cover object-[50%_62%]"
+        draggable={false}
+      />
+      <div className="absolute inset-0 -z-10 bg-[rgba(4,6,12,0.62)]" />
+      <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#04060c_0%,transparent_45%,rgba(4,6,12,0.55)_100%)]" />
       <div className="grid gap-10 px-5 py-14 md:grid-cols-12 md:gap-10 md:px-10 xl:px-16">
-        <div className="grid content-start gap-8 md:col-span-3">
+        <div className="grid content-start gap-3 md:col-span-3">
           <Link href="/" className="flex w-fit items-center gap-2.5 opacity-75 transition-opacity hover:opacity-100">
             <LogoMark size={22} />
             <span className="font-brand text-sm tracking-[0.28em] text-mist">PALLAS</span>
           </Link>
-          <div className="max-w-xs">
-            <FramedImage image="hero-fresco" focus="object-[50%_45%]" caption="The offering" />
-          </div>
         </div>
         {COLUMNS.map((col) => (
           <div key={col.title} className="grid content-start gap-3 md:col-span-3">
