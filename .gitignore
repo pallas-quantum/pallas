@@ -6,3 +6,4 @@ __pycache__/
 # Upstream client fork: its own git repository (see node/README.md)
 node/client/
 node/bin/
+node/devnet/
