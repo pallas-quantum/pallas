@@ -1,0 +1,23 @@
+# Production on a host that already runs Caddy as a system service.
+# The site listens on 127.0.0.1:3200 only; the host Caddy terminates TLS for pallas.re.
+# Usage (on the server, from the website directory):
+#   docker compose -f deploy/compose.vps.yml up -d --build
+services:
+  web:
+    build:
+      context: ..
+      args:
+        NEXT_PUBLIC_SITE_URL: https://pallas.re
+        NEXT_PUBLIC_GITHUB_URL: ${NEXT_PUBLIC_GITHUB_URL:-}
+        NEXT_PUBLIC_CONTACT_EMAIL: ${NEXT_PUBLIC_CONTACT_EMAIL:-}
+    image: pallas-website:latest
+    container_name: pallas-website
+    restart: unless-stopped
+    environment:
+      PALLAS_MAINNET_RPC: ${PALLAS_MAINNET_RPC:-}
+      PALLAS_TESTNET_RPC: ${PALLAS_TESTNET_RPC:-}
+      PALLAS_EXPLORER_API: ${PALLAS_EXPLORER_API:-}
+      PALLAS_CHAIN_ID: ${PALLAS_CHAIN_ID:-38291}
+      PALLAS_TESTNET_CHAIN_ID: ${PALLAS_TESTNET_CHAIN_ID:-382910}
+    ports:
+      - "127.0.0.1:3200:3000"
