@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 import type { MilestoneStatus } from '@/lib/roadmap';
+import { FramedImage } from './FramedImage';
 
 /*
   Full-width ledger grid. Horizontal rules run edge to edge; content is inset
@@ -71,9 +72,27 @@ export function PageHeader({
   title: string;
   intro?: ReactNode;
   children?: ReactNode;
-  // Optional photographic background: base name of /brand/{image}-{768,1280,1920}.webp
-  image?: { name: string; focus: string };
+  // Optional picture: base name of /brand/{image}-{768,1280,1920}.webp.
+  // 'framed' shows it as a bordered panel beside the text; 'background' fills the header.
+  image?: { name: string; focus: string; variant?: 'background' | 'framed'; caption?: string };
 }) {
+  if (image?.variant === 'framed') {
+    return (
+      <header className={`mx-auto w-full ${FRAME_WIDTH} border-b ${RULE}`}>
+        <div className={`grid gap-10 pb-14 pt-16 md:grid-cols-12 md:pb-20 md:pt-24 ${FRAME_PAD}`}>
+          <p className="text-sm text-dusk md:col-span-3 md:pt-4">{eyebrow}</p>
+          <div className="grid content-start gap-5 md:col-span-9 lg:col-span-5">
+            <h1 className="font-display text-[2.6rem] font-medium leading-[1.04] text-marble sm:text-6xl">{title}</h1>
+            {intro && <div className="max-w-2xl text-base leading-relaxed text-mist sm:text-lg">{intro}</div>}
+            {children}
+          </div>
+          <div className="md:col-span-9 md:col-start-4 lg:col-span-4 lg:col-start-auto">
+            <FramedImage image={image.name} focus={image.focus} caption={image.caption ?? eyebrow} priority />
+          </div>
+        </div>
+      </header>
+    );
+  }
   return (
     <header className={`relative isolate mx-auto w-full overflow-hidden ${FRAME_WIDTH} border-b ${RULE}`}>
       {image && (
