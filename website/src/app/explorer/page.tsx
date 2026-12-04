@@ -30,7 +30,12 @@ export default async function ExplorerPage({ searchParams }: { searchParams: Sea
 
   return (
     <>
-      <PageHeader eyebrow="Explorer" title="Pallas Explorer" intro="Look up blocks, transactions and accounts directly from a Pallas node.">
+      <PageHeader
+        eyebrow="Explorer"
+        title="Pallas Explorer"
+        intro="Look up blocks, transactions and accounts directly from a Pallas node."
+        image={{ name: 'hero-fresco', focus: 'object-[50%_40%]' }}
+      >
         <div className="grid gap-4 pt-2">
           <NetworkTabs active={net} basePath="/explorer" />
           <SearchBox net={net} />

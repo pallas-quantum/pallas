@@ -60,9 +60,41 @@ export function SectionHeading({ eyebrow, title, intro, id }: { eyebrow?: string
   );
 }
 
-export function PageHeader({ eyebrow, title, intro, children }: { eyebrow: string; title: string; intro?: ReactNode; children?: ReactNode }) {
+export function PageHeader({
+  eyebrow,
+  title,
+  intro,
+  children,
+  image,
+}: {
+  eyebrow: string;
+  title: string;
+  intro?: ReactNode;
+  children?: ReactNode;
+  // Optional photographic background: base name of /brand/{image}-{768,1280,1920}.webp
+  image?: { name: string; focus: string };
+}) {
   return (
-    <header className={`mx-auto w-full ${FRAME_WIDTH} border-b ${RULE}`}>
+    <header className={`relative isolate mx-auto w-full overflow-hidden ${FRAME_WIDTH} border-b ${RULE}`}>
+      {image && (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`/brand/${image.name}-1280.webp`}
+            srcSet={`/brand/${image.name}-768.webp 768w, /brand/${image.name}-1280.webp 1280w, /brand/${image.name}-1920.webp 1920w`}
+            sizes="100vw"
+            alt=""
+            width={1920}
+            height={1081}
+            fetchPriority="high"
+            className={`absolute inset-0 -z-20 h-full w-full select-none object-cover ${image.focus}`}
+            draggable={false}
+          />
+          {/* Heavier than the home-page banners: header controls (tabs, search) must stay legible. */}
+          <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(4,6,12,0.88)_0%,rgba(4,6,12,0.62)_45%,rgba(4,6,12,0.38)_100%)]" />
+          <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_60%,#04060c_100%)]" />
+        </>
+      )}
       <div className={`grid gap-5 pb-14 pt-16 md:grid-cols-12 md:gap-10 md:pb-20 md:pt-24 ${FRAME_PAD}`}>
         <p className="text-sm text-dusk md:col-span-3 md:pt-4">{eyebrow}</p>
         <div className="grid gap-5 md:col-span-9">

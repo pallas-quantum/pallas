@@ -78,7 +78,7 @@ export function NetworkTabs({ active, basePath }: { active: NetworkKey; basePath
     { key: 'testnet', label: 'Testnet' },
   ];
   return (
-    <div role="tablist" aria-label="Network" className="inline-flex w-fit border border-rim/60 p-0.5">
+    <div role="tablist" aria-label="Network" className="inline-flex w-fit border border-rim/60 bg-void/60 p-0.5">
       {tabs.map((tab) => (
         <Link
           key={tab.key}

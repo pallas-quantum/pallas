@@ -18,7 +18,7 @@ export function SearchBox({ net, defaultValue = '' }: { net: NetworkKey; default
           placeholder="Block number, tx hash or address"
           autoComplete="off"
           spellCheck={false}
-          className="h-11 w-full rounded-[3px] border border-rim-strong bg-transparent pl-10 pr-3 font-mono text-sm text-starlight placeholder:text-dusk focus:border-mist focus:outline-none"
+          className="h-11 w-full rounded-[3px] border border-rim-strong bg-void/70 pl-10 pr-3 font-mono text-sm text-starlight placeholder:text-dusk focus:border-mist focus:outline-none"
         />
       </div>
       <button type="submit" className="h-11 rounded-[3px] bg-marble px-5 text-sm font-medium text-void hover:bg-white">
