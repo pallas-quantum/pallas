@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ImageBanner } from '@/components/ImageBanner';
 import { NetworkStatusPill } from '@/components/network';
 import { LinkButton, MILESTONE_TONE, Pill, Section } from '@/components/ui';
 import { getNetworkSnapshot, type NetworkSnapshot } from '@/lib/network';
@@ -132,39 +133,16 @@ export default async function HomePage() {
         </dl>
       </section>
 
-      <section aria-labelledby="quantum-era" className="relative isolate overflow-hidden border-t border-rim/45">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/brand/hero-ruins-1280.webp"
-          srcSet="/brand/hero-ruins-768.webp 768w, /brand/hero-ruins-1280.webp 1280w, /brand/hero-ruins-1920.webp 1920w"
-          sizes="100vw"
-          alt=""
-          width={1920}
-          height={1081}
-          loading="lazy"
-          decoding="async"
-          className="absolute inset-0 -z-20 h-full w-full select-none object-cover object-[78%_25%]"
-          draggable={false}
-        />
-        <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(4,6,12,0.5)_0%,rgba(4,6,12,0.85)_60%,#04060c_100%)] md:hidden" />
-        <div className="absolute inset-0 -z-10 hidden bg-[linear-gradient(90deg,#04060c_0%,rgba(4,6,12,0.88)_28%,rgba(4,6,12,0.35)_58%,rgba(4,6,12,0.12)_100%)] md:block" />
-        <div className="absolute inset-0 -z-10 hidden bg-[linear-gradient(180deg,#04060c_0%,transparent_18%,transparent_78%,#04060c_100%)] md:block" />
-        <div className="grid min-h-[520px] px-5 md:min-h-[640px] md:grid-cols-12 md:gap-10 md:px-10 xl:px-16">
-          <div className="grid content-center gap-6 py-20 md:col-span-7 lg:col-span-5">
-            <p className="font-brand text-sm tracking-[0.3em] text-mist">PALLAS</p>
-            <h2 id="quantum-era" className="font-display text-[2.6rem] font-medium leading-[1.04] text-marble sm:text-6xl">
-              Built for the quantum era.
-            </h2>
-            <p className="max-w-md text-lg leading-relaxed text-starlight/85">
-              Pallas is designed so that every account is protected by a NIST-standardised post-quantum signature from its first
-              block. There are no elliptic-curve keys to retire later.
-            </p>
-            <Link href="/docs/cryptography" className="inline-flex w-fit items-center gap-1.5 text-sm text-marble underline decoration-mist/50 underline-offset-4 hover:decoration-marble">
-              Read the security model <ArrowRight size={14} />
-            </Link>
-          </div>
-        </div>
-      </section>
+      <ImageBanner
+        id="open-mining"
+        image="hero-head"
+        focus="object-[30%_35%]"
+        side="right"
+        eyebrow="PROOF OF WORK"
+        title="Open to every miner."
+        body="Blocks are produced by permissionless Ethash mining. There is no premine and no allocation: every PAL is issued to whoever mines it, on a published schedule."
+        link={{ href: '/mining', label: 'How mining works' }}
+      />
 
       <Section label="Networks" id="networks">
         <p className={`${lead} mb-10 max-w-2xl`}>Mainnet and testnet are not running yet. Their figures appear here once a node responds.</p>
@@ -190,6 +168,17 @@ export default async function HomePage() {
           ))}
         </div>
       </Section>
+
+      <ImageBanner
+        id="quantum-era"
+        image="hero-ruins"
+        focus="object-[78%_25%]"
+        side="left"
+        eyebrow="PALLAS"
+        title="Built for the quantum era."
+        body="Pallas is designed so that every account is protected by a NIST-standardised post-quantum signature from its first block. There are no elliptic-curve keys to retire later."
+        link={{ href: '/docs/cryptography', label: 'Read the security model' }}
+      />
 
       <Section
         label="Key and signature size"
