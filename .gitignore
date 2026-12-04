@@ -2,3 +2,7 @@ node_modules/
 __pycache__/
 *.pyc
 .DS_Store
+
+# Upstream client fork: its own git repository (see node/README.md)
+node/client/
+node/bin/
