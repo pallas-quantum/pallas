@@ -72,7 +72,6 @@ export default function DevelopersPage() {
         eyebrow="Developers"
         title="Build on Pallas"
         intro="An EVM chain where every transaction carries a post-quantum signature. Your Solidity stays the same; how you sign changes."
-        image={{ name: 'hero-shattered', focus: 'object-[55%_35%]', variant: 'framed', caption: 'The fragments' }}
       />
 
       <Section label="What exists today" id="getting-started">

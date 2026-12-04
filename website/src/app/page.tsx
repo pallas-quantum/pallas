@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { FramedImage } from '@/components/FramedImage';
 import { NetworkStatusPill } from '@/components/network';
 import { LinkButton, MILESTONE_TONE, Pill, Section } from '@/components/ui';
 import { getNetworkSnapshot, type NetworkSnapshot } from '@/lib/network';
@@ -32,6 +33,15 @@ const DESIGN = [
     body: 'Solidity, the ABI, gas accounting, receipts and logs work as on other EVM chains. Only transaction signing changes.',
     href: '/developers',
   },
+];
+
+const GALLERY = [
+  { image: 'hero-fresco', focus: 'object-[50%_45%]', caption: 'The offering' },
+  { image: 'hero-heavens', focus: 'object-[48%_40%]', caption: 'The heavens' },
+  { image: 'hero-head', focus: 'object-[30%_45%]', caption: 'The ruins' },
+  { image: 'hero-altar', focus: 'object-[50%_55%]', caption: 'The altar' },
+  { image: 'hero-ruins', focus: 'object-[80%_30%]', caption: 'The guardian' },
+  { image: 'hero-shattered', focus: 'object-[55%_35%]', caption: 'The fragments' },
 ];
 
 const SIZES = [
@@ -137,6 +147,15 @@ export default async function HomePage() {
                 </Link>
               </div>
             </article>
+          ))}
+        </div>
+      </Section>
+
+      <Section label="Gallery" id="gallery">
+        <p className={`${lead} mb-12 max-w-2xl`}>The world of Pallas, in six panels.</p>
+        <div className="grid gap-x-8 gap-y-12 sm:grid-cols-2 xl:grid-cols-3">
+          {GALLERY.map((g) => (
+            <FramedImage key={g.image} image={g.image} focus={g.focus} caption={g.caption} />
           ))}
         </div>
       </Section>

@@ -21,7 +21,6 @@ export default function TokenomicsPage() {
         eyebrow="Tokenomics"
         title="PAL monetary policy"
         intro="Every PAL will be issued to miners on a fixed schedule. There is no premine, sale or team allocation. All figures are proposed until the protocol parameters are frozen."
-        image={{ name: 'hero-altar', focus: 'object-[50%_55%]', variant: 'framed', caption: 'The altar' }}
       >
         <div className="pt-2">
           <ProposedTag />
