@@ -133,6 +133,14 @@ export default async function HomePage() {
         </dl>
       </section>
 
+      <Section label="Networks" id="networks">
+        <p className={`${lead} mb-10 max-w-2xl`}>Mainnet and testnet are not running yet. Their figures appear here once a node responds.</p>
+        <div className="border-b border-rim/45">
+          <NetworkRow snapshot={mainnet} />
+          <NetworkRow snapshot={testnet} />
+        </div>
+      </Section>
+
       <ImageBanner
         id="open-mining"
         image="hero-head"
@@ -143,14 +151,6 @@ export default async function HomePage() {
         body="Blocks are produced by permissionless Ethash mining. There is no premine and no allocation: every PAL is issued to whoever mines it, on a published schedule."
         link={{ href: '/mining', label: 'How mining works' }}
       />
-
-      <Section label="Networks" id="networks">
-        <p className={`${lead} mb-10 max-w-2xl`}>Mainnet and testnet are not running yet. Their figures appear here once a node responds.</p>
-        <div className="border-b border-rim/45">
-          <NetworkRow snapshot={mainnet} />
-          <NetworkRow snapshot={testnet} />
-        </div>
-      </Section>
 
       <Section label="Protocol design" id="design">
         <p className={`${lead} mb-10 max-w-2xl`}>Pallas changes how transactions are signed and how blocks are produced. Execution is a standard EVM.</p>
