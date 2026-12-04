@@ -222,9 +222,9 @@ export default async function HomePage() {
         </p>
         <ol className="border-b border-rim/45">
           {ROADMAP.map((p) => (
-            <li key={p.id} className={`grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-baseline gap-4 py-4 ${row}`}>
+            <li key={p.id} className={`grid grid-cols-[2.5rem_minmax(0,1fr)_6.5rem] items-center gap-4 py-4 ${row}`}>
               <span className="font-mono text-xs text-dusk">{p.id}</span>
-              <span className={p.status === 'in-progress' ? 'text-marble' : 'text-mist'}>{p.title}</span>
+              <span className="text-starlight">{p.title}</span>
               <Pill tone={MILESTONE_TONE[p.status]}>{STATUS_LABEL[p.status]}</Pill>
             </li>
           ))}
