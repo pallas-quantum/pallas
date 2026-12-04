@@ -1,7 +1,7 @@
 ---
 title: Testnet
 status: planned
-summary: The public Aetherion testnet. Opens in Phase 3.
+summary: The public Pallas testnet. Opens in Phase 3.
 ---
 
 # Testnet
@@ -11,13 +11,13 @@ summary: The public Aetherion testnet. Opens in Phase 3.
 | Parameter | Value |
 |---|---|
 | Chain ID / network ID | 382910 (proposed; no collision in chainid.network at the time of writing) |
-| Coin | tAET, with no monetary value now or later |
+| Coin | tPAL, with no monetary value now or later |
 | Genesis | Independent of mainnet, published at testnet launch |
 | Bootnodes | At least three, run by different operators |
 
-## Getting tAET
+## Getting tPAL
 
-A rate-limited faucet will give small amounts of tAET for testing. tAET comes from mining like mainnet coins; nothing is premined for the faucet.
+A rate-limited faucet will give small amounts of tPAL for testing. tPAL comes from mining like mainnet coins; nothing is premined for the faucet.
 
 ## Resets
 

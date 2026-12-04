@@ -4,12 +4,12 @@ import { SITE } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'About',
-  description: 'Mission, principles and security philosophy of the Aetherion project.',
+  description: 'Mission, principles and security philosophy of the Pallas project.',
 };
 
 const PRINCIPLES = [
   { title: 'Verifiable over claimed', body: 'Every number on this site comes from a node, a published calculation or a test. Nothing is shown that cannot be checked.' },
-  { title: 'Standards, not inventions', body: 'Aetherion composes NIST-standardised cryptography and proven consensus. It does not introduce new primitives.' },
+  { title: 'Standards, not inventions', body: 'Pallas composes NIST-standardised cryptography and proven consensus. It does not introduce new primitives.' },
   { title: 'Fair issuance', body: 'No premine, sale, team allocation, treasury or admin key. Every coin is mined.' },
   { title: 'Documented decisions', body: 'Protocol choices are recorded with their alternatives and trade-offs, including the ones still open.' },
   { title: 'Honest status', body: 'Features are labelled implemented, specified or planned. Nothing is called live, audited or decentralised without evidence.' },
@@ -21,7 +21,7 @@ export default function AboutPage() {
     <>
       <PageHeader
         eyebrow="About"
-        title="About Aetherion"
+        title="About Pallas"
         intro="An independent, permissionless Layer 1 that authenticates every transaction with post-quantum cryptography."
       />
       <Container className="grid gap-16 py-14">
@@ -29,7 +29,7 @@ export default function AboutPage() {
           <Card className="grid content-start gap-3 lg:col-span-1">
             <h2 className="font-display text-lg tracking-wide text-starlight">Overview</h2>
             <p className="text-sm leading-relaxed text-mist">
-              Aetherion is a Proof-of-Work, EVM-compatible blockchain with its own genesis, coin, nodes and network. Its transactions are
+              Pallas is a Proof-of-Work, EVM-compatible blockchain with its own genesis, coin, nodes and network. Its transactions are
               signed with ML-DSA-65 (NIST FIPS 204) instead of elliptic-curve signatures. The project is in its protocol research phase.
             </p>
           </Card>
@@ -65,7 +65,7 @@ export default function AboutPage() {
           <Card className="grid content-start gap-3">
             <h2 className="text-lg font-medium text-starlight">Post-quantum security philosophy</h2>
             <p className="text-sm leading-relaxed text-mist">
-              Aetherion uses post-quantum cryptography. It does not claim to be quantum-proof. ML-DSA is a young standard, and its
+              Pallas uses post-quantum cryptography. It does not claim to be quantum-proof. ML-DSA is a young standard, and its
               security rests on lattice problems that researchers continue to study. The protocol therefore carries an algorithm
               identifier in every transaction and a documented path to migrate keys, so a weakened algorithm can be replaced without
               abandoning accounts.
@@ -99,7 +99,7 @@ export default function AboutPage() {
             <p className="text-sm text-dusk">An official contact address has not been published yet.</p>
           )}
           <p className="text-sm text-dusk">
-            Aetherion has no announced team members, partners, investors, audits or exchange listings. Claims of any of these
+            Pallas has no announced team members, partners, investors, audits or exchange listings. Claims of any of these
             elsewhere are not from this project.
           </p>
         </section>

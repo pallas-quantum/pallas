@@ -13,9 +13,9 @@ export const SECRET_KEY_SIZE = 4032;
 export const SIGNATURE_SIZE = 3309;
 export const ADDRESS_SIZE = 20;
 
-const KDF_SALT = utf8('AETHERION-KDF-v1');
+const KDF_SALT = utf8('PALLAS-KDF-v1');
 const KDF_INFO_PREFIX = utf8('ml-dsa-65/');
-const AUTH_KEY_DOMAIN = utf8('AETHERION-AUTHKEY-v1');
+const AUTH_KEY_DOMAIN = utf8('PALLAS-AUTHKEY-v1');
 const MAX_ACCOUNT_INDEX = 0x7fffffff;
 
 // Derives the 32-byte FIPS 204 key-generation seed (xi) for one account index.

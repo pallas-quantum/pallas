@@ -6,8 +6,8 @@ Status: **Draft — Phase 1.** Calculator: `research/tokenomics/emission.py`, `f
 
 | | Mainnet | Testnet |
 |---|---|---|
-| Symbol | AET (availability **not yet checked**) | tAET (no monetary value, ever) |
-| Decimals | 18 (1 AET = 10^18 wei) | 18 |
+| Symbol | PAL (availability **not yet checked**) | tPAL (no monetary value, ever) |
+| Decimals | 18 (1 PAL = 10^18 wei) | 18 |
 | Premine / ICO / team / treasury allocation | **0** | 0 (faucet is funded by mining, see testnet guide) |
 | Issuance | 100 % to miners via block reward | same schedule |
 
@@ -26,14 +26,14 @@ reward(h) = 10^18 >> floor((h − 1) / 8,409,600)    for h ≥ 1   (wei)
 
 | Quantity | Value |
 |---|---|
-| Era-0 issuance | 5,760 AET/day (at 15 s blocks) |
+| Era-0 issuance | 5,760 PAL/day (at 15 s blocks) |
 | Eras with non-zero reward | 60 (`10^18 >> 59 = 1 wei`; `>> 60 = 0`) |
 | Last rewarded block | 504,576,000 (≈ 240 years) |
-| **Total scheduled issuance** | **16,819,199.999999999798169600 AET** |
-| Geometric limit 2 × 1 AET × 8,409,600 | 16,819,200 AET |
-| Shortfall from rounding | 201,830,400 wei (≈ 2·10⁻¹⁰ AET) |
+| **Total scheduled issuance** | **16,819,199.999999999798169600 PAL** |
+| Geometric limit 2 × 1 PAL × 8,409,600 | 16,819,200 PAL |
+| Shortfall from rounding | 201,830,400 wei (≈ 2·10⁻¹⁰ PAL) |
 
-| Era | First block | Reward (AET) | Cumulative (AET) | % of total | Ends ~year |
+| Era | First block | Reward (PAL) | Cumulative (PAL) | % of total | Ends ~year |
 |---|---|---|---|---|---|
 | 0 | 1 | 1 | 8,409,600 | 50.00 % | 4 |
 | 1 | 8,409,601 | 0.5 | 12,614,400 | 75.00 % | 8 |
@@ -62,7 +62,7 @@ Assumed fee levels (not forecasts): *quiet* = 2 M gas/block at 1 gwei base fee; 
 | 8 | quiet | 4.9 % | 17.0 % |
 
 Take-aways:
-1. For the first ~8 years the security budget is almost entirely subsidy. At era 0 the subsidy is 5,760 AET/day. That buys real security only if AET has a market value, which is itself a risk to document, not assume.
+1. For the first ~8 years the security budget is almost entirely subsidy. At era 0 the subsidy is 5,760 PAL/day. That buys real security only if PAL has a market value, which is itself a risk to document, not assume.
 2. In a quiet fee market, the security budget collapses towards zero after a few halvings under either split. The fee split changes the picture only moderately.
 3. Under 70/30, a miner can fill its own blocks for 70 % of the base fee in place of 100 % (self-stuffing cost 14 vs 20 gwei/gas at 20 gwei). This weakens one of EIP-1559's protections against fee manipulation.
 

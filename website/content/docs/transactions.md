@@ -6,7 +6,7 @@ summary: The type 0x50 post-quantum transaction format, field by field.
 
 # Transactions
 
-Aetherion has exactly one transaction type: **`0x50`**, an EIP-2718 typed transaction. Legacy, EIP-2930, EIP-1559, EIP-4844 and EIP-7702 transactions are all invalid.
+Pallas has exactly one transaction type: **`0x50`**, an EIP-2718 typed transaction. Legacy, EIP-2930, EIP-1559, EIP-4844 and EIP-7702 transactions are all invalid.
 
 ## Encoding
 
@@ -34,7 +34,7 @@ Integers use the shortest big-endian encoding. A leading zero byte makes the tra
 
 ```
 signingMessage = 0x50 || rlp(fields 0..11)
-signature      = ML-DSA-65.Sign(secretKey, signingMessage, context = "AETHERION-TX-v1")
+signature      = ML-DSA-65.Sign(secretKey, signingMessage, context = "PALLAS-TX-v1")
 txHash         = keccak256(0x50 || rlp(fields 0..12))
 ```
 

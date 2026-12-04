@@ -13,9 +13,9 @@ export const PUBLIC_KEY_SIZE = 1952;
 export const SIGNATURE_SIZE = 3309;
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
-const SIG_CONTEXT = utf8('AETHERION-TX-v1');
-const AUTH_DOMAIN = utf8('AETHERION-AUTHKEY-v1');
-const KDF_SALT = utf8('AETHERION-KDF-v1');
+const SIG_CONTEXT = utf8('PALLAS-TX-v1');
+const AUTH_DOMAIN = utf8('PALLAS-AUTHKEY-v1');
+const KDF_SALT = utf8('PALLAS-KDF-v1');
 
 export type KeyPair = { publicKey: Uint8Array; secretKey: Uint8Array };
 export type UnsignedTx = {
@@ -142,8 +142,8 @@ export function verifyTx(tx: SignedTx, expectedChainId: bigint): true {
 // Published vector: reference/pq-tx/vectors/pqtx-v1.json, case "transfer-fresh-account".
 export const TEST_MASTER_SEED = Uint8Array.from({ length: 64 }, (_, i) => i);
 export const VECTOR = {
-  address: 'd14bbd51a65c07961a6cc384715293adc1d6d748',
-  txHash: '9758c8d64145de82d0012edf297e9dd9cc371033a43c75309921ea7ffdbb05dd',
+  address: '9f30edd45538aeab242d95805bce99ebbbb28f7c',
+  txHash: 'fb05e20ec1261398e801e931545607b83851f9ebeef8cdd1ae5923277aa10f9b',
   tx: (): UnsignedTx => ({
     chainId: 3829100n,
     nonce: 0n,

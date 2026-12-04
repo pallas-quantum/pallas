@@ -1,4 +1,4 @@
-# Aetherion Protocol Design (Phase 1 deliverable)
+# Pallas Protocol Design (Phase 1 deliverable)
 
 Status: **Draft, 2026-12-04.** Nothing in this document describes a running network. No node, testnet or mainnet exists yet. Items are marked **[done]** (implemented and tested in this repo), **[spec]** (specified, not implemented) or **[planned]**.
 
@@ -13,9 +13,9 @@ Detailed specs: [consensus](specs/consensus.md) · [tokenomics](specs/tokenomics
                  │  key derivation · ML-DSA-65 signing · encrypted keystore          │
                  └───────────────┬─────────────────────────────┬─────────────────────┘
                      TypeScript SDK (signer, tx codec, RPC)    │
-                                 │ JSON-RPC (eth_* + aet_*)    │
+                                 │ JSON-RPC (eth_* + pal_*)    │
 ┌────────────────────────────────▼─────────────────────────────▼──────────────────────┐
-│ Aetherion node (core-geth fork, Go)                                                  │
+│ Pallas node (core-geth fork, Go)                                                  │
 │  RPC layer ── txpool ──────────── Transaction layer (type 0x50 decode/validate)      │
 │      │          │                         │                                         │
 │      │          ▼                         ▼                                         │
@@ -30,7 +30,7 @@ Detailed specs: [consensus](specs/consensus.md) · [tokenomics](specs/tokenomics
    Miners / pools (Ethash GPU/ASIC software)          Explorer (Blockscout fork) · Faucet
 ```
 
-| Layer | Responsibility | Aetherion-specific change vs. upstream |
+| Layer | Responsibility | Pallas-specific change vs. upstream |
 |---|---|---|
 | Consensus | PoW validation, difficulty, fork choice, rewards | ASERT difficulty, reward schedule, no uncles, coinbase fee split |
 | Networking | devp2p/discv5 peer discovery, block/tx gossip | own bootnodes/genesis; larger tx size limits |
@@ -38,7 +38,7 @@ Detailed specs: [consensus](specs/consensus.md) · [tokenomics](specs/tokenomics
 | Cryptography | ML-DSA-65, Keccak | new (`crypto/mldsa`) |
 | Transaction | encoding, signing payload, sender recovery | new type `0x50`; all other types invalid |
 | State | accounts, storage, trie | unchanged format; KeyRegistry predeploy |
-| RPC | `eth_*`, `net_*`, `web3_*`, mining | tx objects carry `publicKey`/`signature`; `aet_*` helpers |
+| RPC | `eth_*`, `net_*`, `web3_*`, mining | tx objects carry `publicKey`/`signature`; `pal_*` helpers |
 | Wallet / SDK / Explorer | user and developer access | must understand type `0x50` |
 
 ## 2. Technology stack
@@ -59,12 +59,12 @@ Detailed specs: [consensus](specs/consensus.md) · [tokenomics](specs/tokenomics
 ## 3. Repository structure
 
 ```
-aetherion/
+pallas/
 ├── docs/                    # this design, specs, decisions, threat model, (later) guides
 ├── research/
 │   ├── tokenomics/          # emission + fee model [done]
 │   └── difficulty/          # ASERT vs EIP-100 simulator [done]
-├── reference/pq-tx/         # JS reference codec, key derivation, NIST + Aetherion vectors [done]
+├── reference/pq-tx/         # JS reference codec, key derivation, NIST + Pallas vectors [done]
 ├── tools/                   # chain-ID collision check, ACVP extraction [done]
 ├── genesis/                 # devnet/testnet/mainnet genesis + verification script [planned, Phase 2]
 ├── node/                    # core-geth fork as submodule + PATCHES.md [planned, Phase 2]
@@ -82,18 +82,18 @@ Ethash PoW, 15 s target, ASERT difficulty (half-life 1 h, anchor = genesis), tot
 
 ## 5. Tokenomics
 
-1 AET block reward, halving every 8,409,600 blocks (exactly 4 × 365 days at 15 s), right-shift arithmetic → 60 reward eras, **16,819,199.999999999798169600 AET** total scheduled issuance, 0 premine. EIP-1559 fees with a proposed 70/30 base-fee burn/miner split (open, ADR-0003). Details and fee model: [specs/tokenomics.md](specs/tokenomics.md). **[calculator done]**
+1 PAL block reward, halving every 8,409,600 blocks (exactly 4 × 365 days at 15 s), right-shift arithmetic → 60 reward eras, **16,819,199.999999999798169600 PAL** total scheduled issuance, 0 premine. EIP-1559 fees with a proposed 70/30 base-fee burn/miner split (open, ADR-0003). Details and fee model: [specs/tokenomics.md](specs/tokenomics.md). **[calculator done]**
 
 ## 6. PQ transaction design
 
-New EIP-2718 type `0x50`. 13 RLP fields including explicit `from`, `scheme`, the 1952-byte ML-DSA-65 public key and 3309-byte signature. The full unsigned encoding is signed with ctx `AETHERION-TX-v1`. Sender binding uses `address = keccak256("AETHERION-AUTHKEY-v1"‖scheme‖pk)[12:]` or the KeyRegistry entry after rotation. All other transaction types are invalid. A transfer is 5,344 bytes. Full spec: [specs/pq-transactions.md](specs/pq-transactions.md). **[reference codec + 39 tests done]**
+New EIP-2718 type `0x50`. 13 RLP fields including explicit `from`, `scheme`, the 1952-byte ML-DSA-65 public key and 3309-byte signature. The full unsigned encoding is signed with ctx `PALLAS-TX-v1`. Sender binding uses `address = keccak256("PALLAS-AUTHKEY-v1"‖scheme‖pk)[12:]` or the KeyRegistry entry after rotation. All other transaction types are invalid. A transfer is 5,344 bytes. Full spec: [specs/pq-transactions.md](specs/pq-transactions.md). **[reference codec + 39 tests done]**
 
 ## 7. Testnet / mainnet configuration strategy
 
 | | Devnet (local) | Testnet | Mainnet |
 |---|---|---|---|
 | chainId = networkId | 3829100 | 382910 | 38291 |
-| Coin | tAET | tAET | AET |
+| Coin | tPAL | tPAL | PAL |
 | Genesis | per-developer, low difficulty | own genesis, published | own genesis, published only at launch |
 | Genesis `extraData` | free | commitment to a recent public block hash (proves no earlier mining) | same, chosen at launch |
 | Bootnodes | none / local | ≥ 3, operated by different people/jurisdictions | ≥ 5 independent operators |
@@ -132,8 +132,8 @@ See [threat-model.md](threat-model.md). Highest risks:
 | R5 | Gas price of PQ auth bytes and verify; block gas limit | open (placeholders) | Phase 4 benchmarks |
 | R6 | Tooling breakage: MetaMask/Foundry/Hardhat cannot sign `0x50`; RPC lacks `v,r,s` | risk | Phase 3 (SDK signer, Hardhat plugin) |
 | R7 | `ecrecover` contracts are not PQ-secure | risk (documentation) | testnet |
-| R8 | Ticker "AET" availability not checked | open | before any public announcement |
+| R8 | Ticker "PAL" availability not checked | open | before any public announcement |
 | R9 | Wallet ML-DSA library choice and keystore format | open | Phase 3 |
 | R10 | ML-DSA migration path (ML-DSA-87 / SLH-DSA) and governance | open | Phase 5 |
-| R11 | Security budget depends on AET having market value | risk | documented, not solvable by protocol |
+| R11 | Security budget depends on PAL having market value | risk | documented, not solvable by protocol |
 | R12 | Single client implementation | risk | long-term |

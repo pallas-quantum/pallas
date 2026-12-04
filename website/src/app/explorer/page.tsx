@@ -12,7 +12,7 @@ import { networkFromParams, type SearchParams } from '@/lib/params';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Explorer',
-  description: 'Search Aetherion blocks, transactions and accounts.',
+  description: 'Search Pallas blocks, transactions and accounts.',
 };
 
 const CAPABILITIES = [
@@ -31,7 +31,7 @@ export default async function ExplorerPage({ searchParams }: { searchParams: Sea
 
   return (
     <>
-      <PageHeader eyebrow="Explorer" title="Aetherion Explorer" intro="Look up blocks, transactions and accounts directly from an Aetherion node.">
+      <PageHeader eyebrow="Explorer" title="Pallas Explorer" intro="Look up blocks, transactions and accounts directly from a Pallas node.">
         <div className="grid gap-4 pt-2">
           <NetworkTabs active={net} basePath="/explorer" />
           <SearchBox net={net} />

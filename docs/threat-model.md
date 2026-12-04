@@ -1,6 +1,6 @@
 # Security & Threat Model (Phase 1 draft)
 
-Aetherion uses post-quantum *signatures* for transaction authentication. It is **not** "quantum-proof": the claims below are limited to what each mechanism provides, and nothing here has been independently audited.
+Pallas uses post-quantum *signatures* for transaction authentication. It is **not** "quantum-proof": the claims below are limited to what each mechanism provides, and nothing here has been independently audited.
 
 ## Assets
 

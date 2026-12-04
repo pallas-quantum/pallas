@@ -1,4 +1,4 @@
-"""Exact AET issuance schedule, using the integer arithmetic the node must use.
+"""Exact PAL issuance schedule, using the integer arithmetic the node must use.
 
 Spec: docs/specs/tokenomics.md. Run: python research/tokenomics/emission.py
 
@@ -79,18 +79,18 @@ def main():
     total = total_issuance()
     geometric_limit = 2 * HALVING_INTERVAL * INITIAL_REWARD_WEI
     blocks_per_day = 86400 // TARGET_BLOCK_TIME_S
-    print("AET emission schedule (exact integer arithmetic)")
+    print("PAL emission schedule (exact integer arithmetic)")
     print(f"  halving interval       {HALVING_INTERVAL:,} blocks = "
           f"{HALVING_INTERVAL * TARGET_BLOCK_TIME_S / SECONDS_PER_YEAR:.4f} years at {TARGET_BLOCK_TIME_S}s")
-    print(f"  blocks/day at target   {blocks_per_day:,} -> era-0 issuance {blocks_per_day:,} AET/day")
+    print(f"  blocks/day at target   {blocks_per_day:,} -> era-0 issuance {blocks_per_day:,} PAL/day")
     print(f"  eras with reward > 0   {era_count()}")
     print(f"  last rewarded block    {last_rewarded_height():,} "
           f"(~{last_rewarded_height() * TARGET_BLOCK_TIME_S / SECONDS_PER_YEAR:.0f} years)")
-    print(f"  total issuance         {fmt_aet(total)} AET")
-    print(f"  geometric limit 2*R*H  {fmt_aet(geometric_limit)} AET")
+    print(f"  total issuance         {fmt_aet(total)} PAL")
+    print(f"  geometric limit 2*R*H  {fmt_aet(geometric_limit)} PAL")
     print(f"  shortfall (rounding)   {geometric_limit - total:,} wei")
     print()
-    print(f"{'era':>3} {'first block':>14} {'reward AET':>24} {'cumulative AET':>32} {'% of total':>11} {'~year end':>9}")
+    print(f"{'era':>3} {'first block':>14} {'reward PAL':>24} {'cumulative PAL':>32} {'% of total':>11} {'~year end':>9}")
     for r in era_table()[:12]:
         print(f"{r['era']:>3} {r['first_block']:>14,} {fmt_aet(r['reward_wei']):>24} "
               f"{fmt_aet(r['cumulative_wei']):>32} {100 * r['cumulative_wei'] / total:>10.4f}% "

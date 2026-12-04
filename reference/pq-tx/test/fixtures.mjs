@@ -73,7 +73,7 @@ export function buildVectors() {
     version: 'pqtx-v1',
     warning: 'PUBLIC TEST KEYS. Derived from a published seed. Never fund them.',
     masterSeed: toHex(TEST_MASTER_SEED),
-    signatureContext: toHex(utf8('AETHERION-TX-v1')),
+    signatureContext: toHex(utf8('PALLAS-TX-v1')),
     keys: [
       { index: 0, keySeed: toHex(seed0), publicKey: toHex(key0.publicKey), address: toHex(addressFromPublicKey(key0.publicKey)) },
       { index: 1, keySeed: toHex(seed1), publicKey: toHex(key1.publicKey), address: toHex(addressFromPublicKey(key1.publicKey)) },

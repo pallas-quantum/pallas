@@ -52,20 +52,20 @@ export function networkConfig(key: NetworkKey): NetworkConfig {
     return {
       key,
       name: 'Mainnet',
-      symbol: 'AET',
-      chainId: readChainId('AETHERION_CHAIN_ID', PROTOCOL_CHAIN_IDS.mainnet),
-      rpcUrl: readUrl('AETHERION_MAINNET_RPC'),
+      symbol: 'PAL',
+      chainId: readChainId('PALLAS_CHAIN_ID', PROTOCOL_CHAIN_IDS.mainnet),
+      rpcUrl: readUrl('PALLAS_MAINNET_RPC'),
     };
   }
   return {
     key,
     name: 'Testnet',
-    symbol: 'tAET',
-    chainId: readChainId('AETHERION_TESTNET_CHAIN_ID', PROTOCOL_CHAIN_IDS.testnet),
-    rpcUrl: readUrl('AETHERION_TESTNET_RPC'),
+    symbol: 'tPAL',
+    chainId: readChainId('PALLAS_TESTNET_CHAIN_ID', PROTOCOL_CHAIN_IDS.testnet),
+    rpcUrl: readUrl('PALLAS_TESTNET_RPC'),
   };
 }
 
 export function explorerApiUrl(): string | undefined {
-  return readUrl('AETHERION_EXPLORER_API');
+  return readUrl('PALLAS_EXPLORER_API');
 }

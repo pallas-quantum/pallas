@@ -1,4 +1,4 @@
-# Aetherion
+# Pallas
 
 An independent, EVM-compatible, Proof-of-Work Layer 1 with post-quantum (ML-DSA-65, FIPS 204) transaction authentication.
 
@@ -9,7 +9,7 @@ An independent, EVM-compatible, Proof-of-Work Layer 1 with post-quantum (ML-DSA-
 | Path | Contents |
 |---|---|
 | `docs/` | protocol design, specs (consensus, tokenomics, PQ transactions), decision records, threat model |
-| `reference/pq-tx/` | reference codec for the `0x50` PQ transaction type, key derivation, NIST ACVP + Aetherion test vectors |
+| `reference/pq-tx/` | reference codec for the `0x50` PQ transaction type, key derivation, NIST ACVP + Pallas test vectors |
 | `research/tokenomics/` | exact issuance calculator and fee-split model |
 | `research/difficulty/` | ASERT vs EIP-100 difficulty simulator |
 | `tools/` | chain-ID collision check, ACVP vector extraction |

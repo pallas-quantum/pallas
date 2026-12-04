@@ -1,8 +1,8 @@
 {
-  "name": "aetherion-website",
+  "name": "pallas-website",
   "version": "0.1.0",
   "private": true,
-  "description": "Official website, network dashboard, explorer and documentation for Aetherion",
+  "description": "Official website, network dashboard, explorer and documentation for Pallas",
   "license": "Apache-2.0",
   "engines": {
     "node": ">=20.9.0"

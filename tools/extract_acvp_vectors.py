@@ -6,7 +6,7 @@ Source: https://github.com/usnistgov/ACVP-Server
 
 Usage: python -I tools/extract_acvp_vectors.py <dir-with-keyGen.json-and-sigVer.json> <out-dir>
 
-Only the parameter set / interface Aetherion uses is kept:
+Only the parameter set / interface Pallas uses is kept:
   keyGen: ML-DSA-65
   sigVer: ML-DSA-65, signatureInterface=external, preHash=pure (FIPS 204 Alg. 3 with context)
 """

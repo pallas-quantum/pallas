@@ -73,7 +73,7 @@ export const WALLET_PLATFORMS: Platform[] = [
 export const MINING_SOFTWARE: Platform[] = [
   {
     id: 'node',
-    name: 'Aetherion node (with mining RPC)',
+    name: 'Pallas node (with mining RPC)',
     kind: 'Linux x86_64 / arm64, Docker',
     plannedPhase: 'Public testnet (P3)',
     install: ['Run a full node and enable the mining RPC (eth_getWork / eth_submitWork).'],

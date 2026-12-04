@@ -89,7 +89,7 @@ export default async function HomePage() {
             A decentralized Layer 1 built with Proof of Work and post-quantum cryptographic authentication.
           </p>
           <p className="max-w-2xl text-sm leading-relaxed text-dusk">
-            Aetherion signs every transaction with ML-DSA-65, the NIST FIPS 204 lattice signature, and runs Solidity contracts on an
+            Pallas signs every transaction with ML-DSA-65, the NIST FIPS 204 lattice signature, and runs Solidity contracts on an
             EVM secured by permissionless Ethash mining.
           </p>
           <div className="flex flex-wrap gap-3">
@@ -146,7 +146,7 @@ export default async function HomePage() {
               intro={
                 <p>
                   Shor's algorithm breaks the elliptic-curve signatures most blockchains use. ML-DSA rests on module-lattice problems
-                  for which no efficient quantum attack is known. The price is size: an Aetherion transfer is about 48 times larger than
+                  for which no efficient quantum attack is known. The price is size: a Pallas transfer is about 48 times larger than
                   an Ethereum one, and the protocol prices that explicitly.
                 </p>
               }
@@ -176,7 +176,7 @@ export default async function HomePage() {
                 </div>
               </div>
             ))}
-            <p className="text-xs text-dusk">Sizes from FIPS 204 and the published Aetherion test vectors.</p>
+            <p className="text-xs text-dusk">Sizes from FIPS 204 and the published Pallas test vectors.</p>
           </Card>
         </section>
 

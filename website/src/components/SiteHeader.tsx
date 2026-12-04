@@ -26,7 +26,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-rim/60 bg-void/80 backdrop-blur-md">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-6 px-5 sm:px-8">
-        <Link href="/" aria-label="Aetherion home" className="shrink-0">
+        <Link href="/" aria-label="Pallas home" className="shrink-0">
           <Logo />
         </Link>
 

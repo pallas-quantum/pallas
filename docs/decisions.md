@@ -6,7 +6,7 @@ Each record states the context, the options, the decision (or *open*), and what 
 
 ## ADR-0001 — Execution client foundation · Proposed
 
-**Context.** Aetherion needs a full EVM and JSON-RPC stack, plus PoW (Ethash, total-difficulty fork choice, sealing and mining RPC). Upstream go-ethereum removed PoW after the Merge.
+**Context.** Pallas needs a full EVM and JSON-RPC stack, plus PoW (Ethash, total-difficulty fork choice, sealing and mining RPC). Upstream go-ethereum removed PoW after the Merge.
 
 | Option | For | Against |
 |---|---|---|
@@ -15,7 +15,7 @@ Each record states the context, the options, the decision (or *open*), and what 
 | C. Hyperledger Besu (Java) | Actively maintained for ETC (Ethash/Etchash) | Java toolchain. PQ libraries less established on the JVM (BouncyCastle has ML-DSA). Larger codebase to patch. |
 | D. Reth (Rust), custom consensus | Modern, modular | No PoW; most work of all options |
 
-**Decision.** A for the Phase 2 devnet. Pin to a tag from the official `etclabscore/core-geth` repository, **not** the disputed v1.13.0. Keep Aetherion changes as a small, documented patch series (`node/PATCHES.md`). **Gate before public testnet:** re-assess core-geth maintenance. If it is unmaintained, port the patch series to Besu (C).
+**Decision.** A for the Phase 2 devnet. Pin to a tag from the official `etclabscore/core-geth` repository, **not** the disputed v1.13.0. Keep Pallas changes as a small, documented patch series (`node/PATCHES.md`). **Gate before public testnet:** re-assess core-geth maintenance. If it is unmaintained, port the patch series to Besu (C).
 
 **Verify in Phase 2:** core-geth builds with Go ≥ 1.27 (needed for `crypto/mldsa`); otherwise use Cloudflare CIRCL `sign/mldsa/mldsa65`.
 
@@ -49,3 +49,12 @@ Mainnet **38291**, testnet **382910**, devnet **3829100**; `networkId = chainId`
 ## ADR-0007 — Reference implementation library: `@noble/post-quantum` 0.7.1 · Accepted for reference/tests only
 
 Passes NIST ACVP keyGen and sigVer vectors. Not recommended for production key custody without its own audit review. Node uses Go `crypto/mldsa` (stdlib). Wallet choice to be made in Phase 3.
+
+## ADR-0008 — Project name PALLAS, ticker PAL · Accepted (2026-12-04)
+
+Renamed from "Aetherion" / AET before any network existed. The signature-domain strings changed with it (`PALLAS-TX-v1`, `PALLAS-AUTHKEY-v1`, `PALLAS-KDF-v1`), so `vectors/pqtx-v1.json` was regenerated. This was safe only because nothing has launched; after testnet launch these strings are consensus-critical.
+
+Known naming risks, accepted by the project owner:
+- "Pallas" is the name of a well-known elliptic curve (Pallas/Vesta, used by Zcash Halo 2 and Mina), and of a Cardano Rust library. Elliptic curves are exactly what Pallas avoids, so docs should say "Pallas network" where confusion is possible.
+- The ticker PAL has **not** been checked against token registries or exchanges. Check before any public announcement (risk R8).
+- KeyRegistry / precompile addresses (`0x…AE01`, `0x…AE02`) keep their values; they are arbitrary hex and carry no name.

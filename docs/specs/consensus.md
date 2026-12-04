@@ -57,7 +57,7 @@ All arithmetic is integer, and division is floor division on non-negative values
 | **ASERT, 1 h** | **15.01 s** | **1,183** | **529** | **14.99 s** | **14.99 s** |
 | ASERT, 4 h | 15.02 s | 4,792 | 2,724 | 15.00 s | 15.00 s |
 
-The EIP-100 equilibrium is ≈ divisor/ln 2, so no integer divisor gives exactly 15 s. ASERT meets the target, recovers fastest, and is unaffected by a minority miner's timestamp games. This is because each block's difficulty depends only on its parent's timestamp against an absolute schedule. Not yet simulated: hash-rate hopping between Aetherion and other Ethash chains, majority-miner timestamp attacks, network partitions. These are Phase 4 items.
+The EIP-100 equilibrium is ≈ divisor/ln 2, so no integer divisor gives exactly 15 s. ASERT meets the target, recovers fastest, and is unaffected by a minority miner's timestamp games. This is because each block's difficulty depends only on its parent's timestamp against an absolute schedule. Not yet simulated: hash-rate hopping between Pallas and other Ethash chains, majority-miner timestamp attacks, network partitions. These are Phase 4 items.
 
 ## 5. Rewards
 
@@ -65,7 +65,7 @@ The EIP-100 equilibrium is ≈ divisor/ln 2, so no integer divisor gives exactly
 
 ## 6. Open decision: uncles
 
-Ethash-era Ethereum and ETC reward uncles to reduce the advantage that well-connected large miners get from low stale rates. Aetherion blocks may reach ≈1 MB (`pq-transactions.md` §9), which raises stale rates. Options:
+Ethash-era Ethereum and ETC reward uncles to reduce the advantage that well-connected large miners get from low stale rates. Pallas blocks may reach ≈1 MB (`pq-transactions.md` §9), which raises stale rates. Options:
 - **A (current proposal):** no uncles. Supply schedule stays exact, but small miners face a stale-rate disadvantage.
 - **B:** uncles counted for fork choice/difficulty, with no reward. Fairness improves partly and supply stays exact.
 - **C:** uncle rewards as in Ethereum. Best fairness, but issuance becomes variable and the supply figures change.

@@ -42,7 +42,7 @@ export default async function DocPage({ params }: Props) {
           <span className="uppercase tracking-[0.14em]">{doc.group}</span>
           <Pill tone={status.tone}>{status.label}</Pill>
         </div>
-        <div className="prose-aet" dangerouslySetInnerHTML={{ __html: doc.html }} />
+        <div className="prose-pallas" dangerouslySetInnerHTML={{ __html: doc.html }} />
         <nav aria-label="Pagination" className="mt-6 grid gap-3 border-t border-rim pt-6 sm:grid-cols-2">
           {prev ? (
             <Link href={`/docs/${prev.slug}`} className="grid gap-1 rounded-lg border border-rim p-4 hover:border-aether/60">

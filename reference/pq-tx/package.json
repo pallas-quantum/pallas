@@ -1,7 +1,7 @@
 {
-  "name": "@aetherion/pq-tx-reference",
+  "name": "@pallas/pq-tx-reference",
   "version": "0.1.0",
-  "description": "Reference codec, key derivation and test vectors for the Aetherion PQ transaction type (spec: docs/specs/pq-transactions.md)",
+  "description": "Reference codec, key derivation and test vectors for the Pallas PQ transaction type (spec: docs/specs/pq-transactions.md)",
   "main": "src/index.mjs",
   "scripts": {
     "test": "node --test \"test/*.test.mjs\"",

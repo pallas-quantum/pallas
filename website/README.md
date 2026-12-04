@@ -1,6 +1,6 @@
-# Aetherion website
+# Pallas website
 
-The Aetherion website: landing page, network dashboard, block explorer, wallet and mining pages, developer portal, documentation, tokenomics, roadmap and about.
+The Pallas website: landing page, network dashboard, block explorer, wallet and mining pages, developer portal, documentation, tokenomics, roadmap and about.
 
 Built with Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 and Lucide icons.
 
@@ -35,10 +35,10 @@ Copy `.env.example` to `.env.local` (development) or `.env` (Docker) and fill in
 
 | Variable | Purpose |
 |---|---|
-| `AETHERION_MAINNET_RPC` | Mainnet JSON-RPC URL (server-side only). Empty = not launched. |
-| `AETHERION_TESTNET_RPC` | Testnet JSON-RPC URL. Empty = not launched. |
-| `AETHERION_EXPLORER_API` | Optional Blockscout-compatible indexer base URL (total transaction count). |
-| `AETHERION_CHAIN_ID` / `AETHERION_TESTNET_CHAIN_ID` | Expected chain IDs (default 38291 / 382910). |
+| `PALLAS_MAINNET_RPC` | Mainnet JSON-RPC URL (server-side only). Empty = not launched. |
+| `PALLAS_TESTNET_RPC` | Testnet JSON-RPC URL. Empty = not launched. |
+| `PALLAS_EXPLORER_API` | Optional Blockscout-compatible indexer base URL (total transaction count). |
+| `PALLAS_CHAIN_ID` / `PALLAS_TESTNET_CHAIN_ID` | Expected chain IDs (default 38291 / 382910). |
 | `NEXT_PUBLIC_SITE_URL` | Canonical URL for SEO metadata and the sitemap. |
 | `NEXT_PUBLIC_GITHUB_URL` | Official repository link. Empty = shown as "not yet published". |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | Public contact address. Empty = shown as "not yet published". |
@@ -71,8 +71,8 @@ npm run build
 1. Point a DNS record for your domain at the server and open ports 80 and 443.
 2. Create `.env` next to `docker-compose.yml`:
    ```sh
-   SITE_DOMAIN=aetherion.example
-   AETHERION_TESTNET_RPC=http://your-testnet-node:8545
+   SITE_DOMAIN=pallas.example
+   PALLAS_TESTNET_RPC=http://your-testnet-node:8545
    ```
 3. Start:
    ```sh
@@ -93,4 +93,4 @@ Run it behind any reverse proxy that terminates TLS (Caddy, nginx), with the env
 
 - The explorer indexer: PostgreSQL and Redis are not used yet. They belong with the indexer that will provide address history, token balances, contract verification and burned-fee totals. Today the explorer reads directly from node RPC, with a 5-second in-process cache.
 - WebSocket subscriptions. Pages refresh by polling every 15 seconds until a node with `eth_subscribe` is available.
-- ethers.js is not used: it cannot parse Aetherion's type-`0x50` transactions, so a minimal JSON-RPC client is used instead.
+- ethers.js is not used: it cannot parse Pallas's type-`0x50` transactions, so a minimal JSON-RPC client is used instead.

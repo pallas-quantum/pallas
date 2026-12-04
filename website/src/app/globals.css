@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
-  Aetherion design tokens. The site is deliberately single-theme (dark):
+  Pallas design tokens. The site is deliberately single-theme (dark):
   a night-sky ground, starlight text, and three accents drawn from the
   brand: aether (violet), volt (electric blue), ion (cyan, used sparingly).
 */
@@ -81,21 +81,21 @@ h1, h2, h3 {
 }
 
 /* Documentation prose (rendered markdown). */
-.prose-aet { color: var(--color-mist); line-height: 1.7; font-size: 0.98rem; max-width: 72ch; }
-.prose-aet > * + * { margin-top: 1rem; }
-.prose-aet h1 { font-family: var(--font-display); color: var(--color-starlight); font-size: 2rem; line-height: 1.2; }
-.prose-aet h2 { color: var(--color-starlight); font-size: 1.35rem; font-weight: 600; margin-top: 2.2rem; scroll-margin-top: 6rem; }
-.prose-aet h3 { color: var(--color-starlight); font-size: 1.08rem; font-weight: 600; margin-top: 1.6rem; scroll-margin-top: 6rem; }
-.prose-aet a { color: var(--color-volt); text-decoration: underline; text-underline-offset: 3px; }
-.prose-aet strong { color: var(--color-starlight); font-weight: 600; }
-.prose-aet ul { list-style: disc; padding-left: 1.3rem; }
-.prose-aet ol { list-style: decimal; padding-left: 1.3rem; }
-.prose-aet li + li { margin-top: 0.35rem; }
-.prose-aet code { font-family: var(--font-mono); font-size: 0.86em; color: var(--color-ion); background: var(--color-deep); padding: 0.1em 0.35em; border-radius: 4px; }
-.prose-aet pre { background: var(--color-abyss); border: 1px solid var(--color-rim); border-radius: 8px; padding: 1rem; overflow-x: auto; font-size: 0.84rem; line-height: 1.55; }
-.prose-aet pre code { background: none; padding: 0; color: var(--color-starlight); }
-.prose-aet table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 0.88rem; }
-.prose-aet th, .prose-aet td { border-bottom: 1px solid var(--color-rim); padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; }
-.prose-aet th { color: var(--color-starlight); font-weight: 600; }
-.prose-aet blockquote { border-left: 2px solid var(--color-aether); padding-left: 1rem; color: var(--color-starlight); }
-.prose-aet hr { border-color: var(--color-rim); }
+.prose-pallas { color: var(--color-mist); line-height: 1.7; font-size: 0.98rem; max-width: 72ch; }
+.prose-pallas > * + * { margin-top: 1rem; }
+.prose-pallas h1 { font-family: var(--font-display); color: var(--color-starlight); font-size: 2rem; line-height: 1.2; }
+.prose-pallas h2 { color: var(--color-starlight); font-size: 1.35rem; font-weight: 600; margin-top: 2.2rem; scroll-margin-top: 6rem; }
+.prose-pallas h3 { color: var(--color-starlight); font-size: 1.08rem; font-weight: 600; margin-top: 1.6rem; scroll-margin-top: 6rem; }
+.prose-pallas a { color: var(--color-volt); text-decoration: underline; text-underline-offset: 3px; }
+.prose-pallas strong { color: var(--color-starlight); font-weight: 600; }
+.prose-pallas ul { list-style: disc; padding-left: 1.3rem; }
+.prose-pallas ol { list-style: decimal; padding-left: 1.3rem; }
+.prose-pallas li + li { margin-top: 0.35rem; }
+.prose-pallas code { font-family: var(--font-mono); font-size: 0.86em; color: var(--color-ion); background: var(--color-deep); padding: 0.1em 0.35em; border-radius: 4px; }
+.prose-pallas pre { background: var(--color-abyss); border: 1px solid var(--color-rim); border-radius: 8px; padding: 1rem; overflow-x: auto; font-size: 0.84rem; line-height: 1.55; }
+.prose-pallas pre code { background: none; padding: 0; color: var(--color-starlight); }
+.prose-pallas table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 0.88rem; }
+.prose-pallas th, .prose-pallas td { border-bottom: 1px solid var(--color-rim); padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; }
+.prose-pallas th { color: var(--color-starlight); font-weight: 600; }
+.prose-pallas blockquote { border-left: 2px solid var(--color-aether); padding-left: 1rem; color: var(--color-starlight); }
+.prose-pallas hr { border-color: var(--color-rim); }

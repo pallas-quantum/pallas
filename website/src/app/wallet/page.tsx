@@ -5,7 +5,7 @@ import { WALLET_PLATFORMS, type Platform } from '@/lib/releases';
 
 export const metadata: Metadata = {
   title: 'Wallet',
-  description: 'Official Aetherion wallets: release status, checksums and security guidance.',
+  description: 'Official Pallas wallets: release status, checksums and security guidance.',
 };
 
 const ICONS: Record<string, typeof Globe> = { web: Globe, extension: Puzzle, android: Smartphone, windows: Monitor, macos: Laptop, linux: Terminal };
@@ -80,7 +80,7 @@ export default function WalletPage() {
     <>
       <PageHeader
         eyebrow="Wallet"
-        title="Aetherion wallets"
+        title="Pallas wallets"
         intro="Official wallets generate ML-DSA-65 keys on your device and sign transactions locally. Your keys never leave your device."
       />
       <Container className="grid gap-14 py-14">
@@ -90,7 +90,7 @@ export default function WalletPage() {
             <div className="grid gap-1">
               <h2 className="font-medium text-starlight">No wallet has been released yet</h2>
               <p className="text-sm text-mist">
-                Any file or app offered as an "Aetherion wallet" today is not from this project. Releases will appear on this page with a
+                Any file or app offered as an "Pallas wallet" today is not from this project. Releases will appear on this page with a
                 version, date and SHA-256 checksum. The web wallet is planned for the public testnet.
               </p>
             </div>
@@ -110,11 +110,11 @@ export default function WalletPage() {
           <Card className="grid content-start gap-3">
             <h2 className="text-lg font-medium text-starlight">Security warnings</h2>
             <ul className="grid list-disc gap-2 pl-5 text-sm leading-relaxed text-mist">
-              <li>Aetherion will never ask for your recovery phrase or secret key through a website, chat or email.</li>
+              <li>Pallas will never ask for your recovery phrase or secret key through a website, chat or email.</li>
               <li>Verify the SHA-256 checksum of every download against this page before installing.</li>
-              <li>MetaMask and other ECDSA wallets cannot sign Aetherion transactions. A site that asks you to connect one for AET is not genuine.</li>
+              <li>MetaMask and other ECDSA wallets cannot sign Pallas transactions. A site that asks you to connect one for PAL is not genuine.</li>
               <li>A lost key cannot be recovered for a plain account. Store the recovery phrase offline.</li>
-              <li>Testnet coins (tAET) have no value and are never sold.</li>
+              <li>Testnet coins (tPAL) have no value and are never sold.</li>
             </ul>
           </Card>
           <Card className="grid content-start gap-3">
@@ -124,7 +124,7 @@ export default function WalletPage() {
               address stays a familiar 20-byte hex string. Transactions are larger (about 5.3 KB), which the fee schedule accounts for.
             </p>
             <p className="text-sm leading-relaxed text-mist">
-              Aetherion wallets will support key rotation: you can replace an account's key without changing its address.
+              Pallas wallets will support key rotation: you can replace an account's key without changing its address.
             </p>
           </Card>
         </section>

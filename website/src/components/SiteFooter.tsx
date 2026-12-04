@@ -38,7 +38,7 @@ export function SiteFooter() {
         <div className="grid content-start gap-4">
           <div className="flex items-center gap-2.5">
             <LogoMark size={28} />
-            <span className="font-display tracking-[0.22em] text-starlight">AETHERION</span>
+            <span className="font-display tracking-[0.22em] text-starlight">PALLAS</span>
           </div>
           <p className="max-w-xs text-sm leading-relaxed text-mist">
             An independent Proof-of-Work Layer 1 with post-quantum transaction authentication.
@@ -70,7 +70,7 @@ export function SiteFooter() {
       <div className="border-t border-rim/60">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap justify-between gap-3 px-5 py-6 text-xs text-dusk sm:px-8">
           <p>{SITE.phase}. No network is live yet, and nothing has been audited.</p>
-          <p>Aetherion uses post-quantum signatures. It does not claim to be quantum-proof.</p>
+          <p>Pallas uses post-quantum signatures. It does not claim to be quantum-proof.</p>
         </div>
       </div>
     </footer>

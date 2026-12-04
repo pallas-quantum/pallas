@@ -4,7 +4,7 @@ Run: python research/tokenomics/fees.py
 
 Compares the proposed split (70 % of base fee burned, 30 % to the miner) with
 standard EIP-1559 (100 % burned). All fee levels below are ASSUMPTIONS for
-illustration, not forecasts: there is no Aetherion fee market yet.
+illustration, not forecasts: there is no Pallas fee market yet.
 """
 
 from emission import (
@@ -21,7 +21,7 @@ ELASTICITY_MULTIPLIER = 2  # EIP-1559
 
 
 def next_base_fee(parent_base_fee: int, parent_gas_used: int, parent_gas_limit: int) -> int:
-    """EIP-1559 base fee update (unchanged on Aetherion)."""
+    """EIP-1559 base fee update (unchanged on Pallas)."""
     target = parent_gas_limit // ELASTICITY_MULTIPLIER
     if parent_gas_used == target:
         return parent_base_fee
@@ -65,7 +65,7 @@ SCENARIOS = {
 
 
 def main():
-    print("Miner revenue per day (AET) under illustrative fee scenarios")
+    print("Miner revenue per day (PAL) under illustrative fee scenarios")
     print(f"{'era':>3} {'scenario':>8} {'split':>9} {'subsidy':>10} {'base->miner':>12} {'tips':>9} "
           f"{'burned':>10} {'fee share of revenue':>21}")
     for era in (0, 1, 2, 4, 8):

@@ -7,7 +7,7 @@ import { Card, Container, PageHeader, Pill, SectionHeading } from '@/components/
 
 export const metadata: Metadata = {
   title: 'Developers',
-  description: 'Build on Aetherion: RPC, Solidity, the TypeScript SDK and post-quantum transaction signing.',
+  description: 'Build on Pallas: RPC, Solidity, the TypeScript SDK and post-quantum transaction signing.',
 };
 
 const SECTIONS = [
@@ -22,23 +22,23 @@ const SECTIONS = [
   { id: 'api', label: 'API reference' },
 ];
 
-const REFERENCE_TESTS = `git clone <aetherion repository>
-cd aetherion/reference/pq-tx
+const REFERENCE_TESTS = `git clone <pallas repository>
+cd pallas/reference/pq-tx
 npm ci
 npm test        # 39 tests, incl. 40 NIST ACVP vectors`;
 
-const RPC_EXAMPLE = `curl -s -X POST "$AETHERION_TESTNET_RPC" \\
+const RPC_EXAMPLE = `curl -s -X POST "$PALLAS_TESTNET_RPC" \\
   -H 'content-type: application/json' \\
   -d '{"jsonrpc":"2.0","id":1,"method":"eth_getBlockByNumber","params":["latest",false]}'`;
 
 const NODE_EXAMPLE = `# Planned interface. Binaries are not released yet.
-aetherion init --network testnet --datadir ~/.aetherion
-aetherion --network testnet --http --http.addr 127.0.0.1 --http.api eth,net,web3`;
+pallas init --network testnet --datadir ~/.pallas
+pallas --network testnet --http --http.addr 127.0.0.1 --http.api eth,net,web3`;
 
 const SOLIDITY_EXAMPLE = `// SPDX-License-Identifier: Apache-2.0
 pragma solidity ^0.8.28;
 
-// Standard Solidity works unchanged. msg.sender is the 20-byte Aetherion
+// Standard Solidity works unchanged. msg.sender is the 20-byte Pallas
 // address of the ML-DSA-65-authenticated sender.
 contract Guestbook {
     event Signed(address indexed who, string note);
@@ -51,18 +51,18 @@ contract Guestbook {
 const DEPLOY_EXAMPLE = `# Compiling works with standard tooling today:
 forge build
 
-# Deploying needs an Aetherion signer, because Foundry and Hardhat only
+# Deploying needs a Pallas signer, because Foundry and Hardhat only
 # produce ECDSA transactions. Planned: the SDK and a Foundry/Hardhat plugin.`;
 
-const SDK_EXAMPLE = `import { createClient, deriveAccount } from '@aetherion/sdk';
+const SDK_EXAMPLE = `import { createClient, deriveAccount } from '@pallas/sdk';
 
-const client = createClient({ rpcUrl: process.env.AETHERION_TESTNET_RPC });
+const client = createClient({ rpcUrl: process.env.PALLAS_TESTNET_RPC });
 const account = deriveAccount(mnemonic, 0);       // ML-DSA-65 key, derived locally
 
 const hash = await client.sendTransaction({
   account,
   to: '0x00000000000000000000000000000000000a0e01',
-  value: 1_500_000_000_000_000_000n,              // 1.5 tAET
+  value: 1_500_000_000_000_000_000n,              // 1.5 tPAL
 });
 const receipt = await client.waitForReceipt(hash);`;
 
@@ -70,7 +70,7 @@ const SIGNING_EXAMPLE = `import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js
 
 // signingMessage = 0x50 || rlp([chainId, nonce, maxPriorityFeePerGas, maxFeePerGas,
 //                               gasLimit, to, value, data, accessList, from, scheme, publicKey])
-const context = new TextEncoder().encode('AETHERION-TX-v1');
+const context = new TextEncoder().encode('PALLAS-TX-v1');
 const signature = ml_dsa65.sign(signingMessage, secretKey, { context });   // 3,309 bytes
 const ok = ml_dsa65.verify(signature, signingMessage, publicKey, { context });`;
 
@@ -79,7 +79,7 @@ export default function DevelopersPage() {
     <>
       <PageHeader
         eyebrow="Developers"
-        title="Build on Aetherion"
+        title="Build on Pallas"
         intro="An EVM chain where every transaction carries a post-quantum signature. Your Solidity stays the same; how you sign changes."
       />
       <Container className="grid gap-12 py-14 lg:grid-cols-[13rem_minmax(0,1fr)]">
@@ -124,12 +124,12 @@ export default function DevelopersPage() {
           </section>
 
           <section id="rpc" className="grid scroll-mt-24 gap-5">
-            <SectionHeading eyebrow="Connect to RPC" title="Standard Ethereum JSON-RPC" intro="Aetherion nodes serve the eth_, net_ and web3_ namespaces. Transactions expose publicKey and signature instead of v, r, s." />
+            <SectionHeading eyebrow="Connect to RPC" title="Standard Ethereum JSON-RPC" intro="Pallas nodes serve the eth_, net_ and web3_ namespaces. Transactions expose publicKey and signature instead of v, r, s." />
             <CodeBlock language="bash" title="Read the latest block" code={RPC_EXAMPLE} />
           </section>
 
           <section id="contracts" className="grid scroll-mt-24 gap-5">
-            <SectionHeading eyebrow="Deploy smart contracts" title="Compile as usual, sign with Aetherion" />
+            <SectionHeading eyebrow="Deploy smart contracts" title="Compile as usual, sign with Pallas" />
             <CodeBlock language="bash" title="Build and deploy" code={DEPLOY_EXAMPLE} />
           </section>
 
@@ -140,7 +140,7 @@ export default function DevelopersPage() {
               intro={
                 <p>
                   Prefer <code className="font-mono text-ion">msg.sender</code> checks to off-chain ECDSA signatures. Contracts that rely on{' '}
-                  <code className="font-mono text-ion">ecrecover</code> (permits, ECDSA multisigs) are not protected by Aetherion's post-quantum
+                  <code className="font-mono text-ion">ecrecover</code> (permits, ECDSA multisigs) are not protected by Pallas's post-quantum
                   transaction signatures.
                 </p>
               }
@@ -149,7 +149,7 @@ export default function DevelopersPage() {
           </section>
 
           <section id="sdk" className="grid scroll-mt-24 gap-5">
-            <SectionHeading eyebrow="TypeScript SDK" title="@aetherion/sdk" intro="The SDK is planned for the public testnet. This is its intended shape." />
+            <SectionHeading eyebrow="TypeScript SDK" title="@pallas/sdk" intro="The SDK is planned for the public testnet. This is its intended shape." />
             <CodeBlock language="typescript" title="Send a transfer" code={SDK_EXAMPLE} status="planned" />
           </section>
 

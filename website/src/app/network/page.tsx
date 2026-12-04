@@ -10,7 +10,7 @@ import { networkFromParams, type SearchParams } from '@/lib/params';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Network',
-  description: 'Status, chain parameters and recent activity of Aetherion mainnet and testnet, read from node RPC.',
+  description: 'Status, chain parameters and recent activity of Pallas mainnet and testnet, read from node RPC.',
 };
 
 export default async function NetworkPage({ searchParams }: { searchParams: SearchParams }) {
@@ -23,7 +23,7 @@ export default async function NetworkPage({ searchParams }: { searchParams: Sear
       <PageHeader
         eyebrow="Network"
         title="Network status"
-        intro="Every figure on this page is read from an Aetherion node over JSON-RPC. When a network is not running, this page says so instead of showing numbers."
+        intro="Every figure on this page is read from a Pallas node over JSON-RPC. When a network is not running, this page says so instead of showing numbers."
       >
         <div className="flex flex-wrap items-center gap-4 pt-2">
           <NetworkTabs active={net} basePath="/network" />

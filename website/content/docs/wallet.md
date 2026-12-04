@@ -1,12 +1,12 @@
 ---
 title: Wallet
 status: planned
-summary: How Aetherion wallets will store keys and sign transactions.
+summary: How Pallas wallets will store keys and sign transactions.
 ---
 
 # Wallet
 
-> **Planned.** No Aetherion wallet has been released. The web wallet is planned for the public testnet.
+> **Planned.** No Pallas wallet has been released. The web wallet is planned for the public testnet.
 
 ## Security model
 
@@ -17,7 +17,7 @@ summary: How Aetherion wallets will store keys and sign transactions.
 ## What is different from an Ethereum wallet
 
 - **Larger keys and signatures.** A public key is 1,952 bytes and a signature is 3,309 bytes. Transactions are about 5.3 KB.
-- **MetaMask cannot sign Aetherion transactions.** It only produces ECDSA signatures. Use an Aetherion wallet or the SDK.
+- **MetaMask cannot sign Pallas transactions.** It only produces ECDSA signatures. Use a Pallas wallet or the SDK.
 - **Key rotation.** You can replace an account's key without changing its address. This is useful after a suspected compromise.
 - **No recovery for lost keys** on plain accounts. Keep the recovery phrase offline, or use a smart-contract wallet with recovery.
 

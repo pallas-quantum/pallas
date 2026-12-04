@@ -1,7 +1,7 @@
 ---
 title: Mainnet
 status: planned
-summary: Conditions for the Aetherion mainnet launch.
+summary: Conditions for the Pallas mainnet launch.
 ---
 
 # Mainnet
@@ -11,7 +11,7 @@ summary: Conditions for the Aetherion mainnet launch.
 | Parameter | Value |
 |---|---|
 | Chain ID / network ID | 38291 (proposed) |
-| Coin | AET |
+| Coin | PAL |
 | Genesis | Published at launch; never reused from testnet |
 | Genesis allocation | System contracts only, zero balance |
 
@@ -27,4 +27,4 @@ Mainnet launches only after all of the following:
 
 ## Fair launch
 
-The genesis block will commit to a recent public block hash from another chain. That proves nobody mined Aetherion blocks before the genesis was announced.
+The genesis block will commit to a recent public block hash from another chain. That proves nobody mined Pallas blocks before the genesis was announced.

@@ -11,18 +11,18 @@ const plexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500'], var
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
-  title: { default: 'Aetherion: Built for the Quantum Era', template: '%s · Aetherion' },
+  title: { default: 'Pallas: Built for the Quantum Era', template: '%s · Pallas' },
   description: SITE.description,
-  applicationName: 'Aetherion',
-  keywords: ['Aetherion', 'post-quantum', 'ML-DSA-65', 'FIPS 204', 'Proof of Work', 'Layer 1', 'EVM', 'blockchain'],
+  applicationName: 'Pallas',
+  keywords: ['Pallas', 'post-quantum', 'ML-DSA-65', 'FIPS 204', 'Proof of Work', 'Layer 1', 'EVM', 'blockchain'],
   openGraph: {
     type: 'website',
-    siteName: 'Aetherion',
-    title: 'Aetherion: Built for the Quantum Era',
+    siteName: 'Pallas',
+    title: 'Pallas: Built for the Quantum Era',
     description: SITE.description,
     url: '/',
   },
-  twitter: { card: 'summary_large_image', title: 'Aetherion', description: SITE.description },
+  twitter: { card: 'summary_large_image', title: 'Pallas', description: SITE.description },
   robots: { index: true, follow: true },
 };
 

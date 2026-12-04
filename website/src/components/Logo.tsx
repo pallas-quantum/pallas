@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-// Aetherion mark: a pediment-shaped "A" (Greek temple gable) inscribed in an
+// Pallas mark: a pediment-shaped "A" (Greek temple gable) inscribed in an
 // orbit, with a star at the apex and a lattice node on the orbit.
 export function LogoMark({ size = 32, className }: { size?: number; className?: string }) {
   const gradientId = useId();
@@ -26,7 +26,7 @@ export function Logo({ className }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2.5 ${className ?? ''}`}>
       <LogoMark size={30} />
-      <span className="font-display text-[1.05rem] font-semibold tracking-[0.22em] text-starlight">AETHERION</span>
+      <span className="font-display text-[1.05rem] font-semibold tracking-[0.22em] text-starlight">PALLAS</span>
     </span>
   );
 }

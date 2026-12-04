@@ -1,7 +1,7 @@
 ---
 title: SDK
 status: planned
-summary: The TypeScript SDK for building and signing Aetherion transactions.
+summary: The TypeScript SDK for building and signing Pallas transactions.
 ---
 
 # SDK
@@ -19,9 +19,9 @@ summary: The TypeScript SDK for building and signing Aetherion transactions.
 ## Planned API shape
 
 ```ts
-import { createClient, deriveAccount } from '@aetherion/sdk';
+import { createClient, deriveAccount } from '@pallas/sdk';
 
-const client = createClient({ rpcUrl: process.env.AETHERION_TESTNET_RPC });
+const client = createClient({ rpcUrl: process.env.PALLAS_TESTNET_RPC });
 const account = deriveAccount(mnemonic, 0);
 
 const hash = await client.sendTransaction({
@@ -35,4 +35,4 @@ The names above are a design sketch and may change before release.
 
 ## Interoperability
 
-ABI encoding, contract calls and log decoding will reuse an established EVM library (viem). Only transaction serialisation and signing are Aetherion-specific.
+ABI encoding, contract calls and log decoding will reuse an established EVM library (viem). Only transaction serialisation and signing are Pallas-specific.

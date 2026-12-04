@@ -1,4 +1,4 @@
-"""Check proposed Aetherion chain IDs against the public chainlist registry.
+"""Check proposed Pallas chain IDs against the public chainlist registry.
 
 Usage: python tools/check_chain_ids.py [id ...]
 With no arguments, checks the IDs proposed in docs/protocol-design.md.

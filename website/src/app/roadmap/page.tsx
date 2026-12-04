@@ -5,7 +5,7 @@ import { ROADMAP, STATUS_LABEL, type MilestoneStatus } from '@/lib/roadmap';
 
 export const metadata: Metadata = {
   title: 'Roadmap',
-  description: 'Aetherion development phases from protocol research to mainnet and ecosystem expansion.',
+  description: 'Pallas development phases from protocol research to mainnet and ecosystem expansion.',
 };
 
 const ICON: Record<MilestoneStatus, typeof Circle> = {

@@ -11,7 +11,7 @@ summary: Addresses, authentication keys, rotation, revocation and recovery.
 Addresses stay 20 bytes so that Solidity, the ABI and EVM tooling work unchanged.
 
 ```
-authKeyHash = keccak256("AETHERION-AUTHKEY-v1" || 0x01 || publicKey)
+authKeyHash = keccak256("PALLAS-AUTHKEY-v1" || 0x01 || publicKey)
 address     = last 20 bytes of authKeyHash
 ```
 

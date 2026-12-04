@@ -124,7 +124,7 @@ export function PqPlayground() {
             ))}
           </select>
         </label>
-        <p className="text-xs text-dusk">Transfer of 1.5 tAET to 0x…0a0e01, nonce 0. Nothing is broadcast.</p>
+        <p className="text-xs text-dusk">Transfer of 1.5 tPAL to 0x…0a0e01, nonce 0. Nothing is broadcast.</p>
         <div className="flex flex-wrap gap-2">
           <button onClick={sign} disabled={!keys} className="rounded-lg bg-gradient-to-r from-aether-deep to-volt px-4 py-2 text-sm font-medium text-white hover:brightness-110 active:scale-[0.97] disabled:opacity-40">
             Sign transaction

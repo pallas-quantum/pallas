@@ -1,7 +1,7 @@
 ---
 title: RPC
 status: planned
-summary: The JSON-RPC interface of an Aetherion node.
+summary: The JSON-RPC interface of a Pallas node.
 ---
 
 # RPC
@@ -10,7 +10,7 @@ summary: The JSON-RPC interface of an Aetherion node.
 
 ## Standard methods
 
-Aetherion nodes will serve the standard `eth_`, `net_` and `web3_` namespaces, including:
+Pallas nodes will serve the standard `eth_`, `net_` and `web3_` namespaces, including:
 
 | Method | Notes |
 |---|---|
@@ -31,7 +31,7 @@ Aetherion nodes will serve the standard `eth_`, `net_` and `web3_` namespaces, i
 ## Example
 
 ```bash
-curl -s -X POST "$AETHERION_TESTNET_RPC" \
+curl -s -X POST "$PALLAS_TESTNET_RPC" \
   -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}'
 ```

@@ -7,7 +7,7 @@ import { formatAet, formatInt } from '@/lib/format';
 
 export const metadata: Metadata = {
   title: 'Tokenomics',
-  description: 'AET monetary policy: 1 AET block reward, halving every 8,409,600 blocks, no premine. Proposed parameters.',
+  description: 'PAL monetary policy: 1 PAL block reward, halving every 8,409,600 blocks, no premine. Proposed parameters.',
 };
 
 export default function TokenomicsPage() {
@@ -18,8 +18,8 @@ export default function TokenomicsPage() {
     <>
       <PageHeader
         eyebrow="Tokenomics"
-        title="AET monetary policy"
-        intro="Every AET will be issued to miners on a fixed schedule. There is no premine, sale or team allocation. All figures are proposed until the protocol parameters are frozen."
+        title="PAL monetary policy"
+        intro="Every PAL will be issued to miners on a fixed schedule. There is no premine, sale or team allocation. All figures are proposed until the protocol parameters are frozen."
       >
         <div className="pt-2">
           <ProposedTag />
@@ -28,17 +28,17 @@ export default function TokenomicsPage() {
 
       <Container className="grid gap-16 py-14">
         <section className="grid grid-cols-2 gap-6 rounded-xl border border-rim bg-deep/60 p-6 md:grid-cols-4">
-          <Stat label="Initial reward" value="1 AET" hint="per block" />
+          <Stat label="Initial reward" value="1 PAL" hint="per block" />
           <Stat label="Block time" value="15 s" hint={`${formatInt(BLOCKS_PER_DAY)} blocks/day`} />
           <Stat label="Halving" value={formatInt(HALVING_INTERVAL)} hint="blocks (≈4 years)" />
-          <Stat label="Premine" value="0 AET" hint="no ICO, team or treasury" />
+          <Stat label="Premine" value="0 PAL" hint="no ICO, team or treasury" />
         </section>
 
         <section className="grid gap-6">
           <SectionHeading
             eyebrow="Emission"
-            title="Scheduled issuance approaches 16.82 million AET"
-            intro="Half of all AET is issued in the first four years, three quarters in eight."
+            title="Scheduled issuance approaches 16.82 million PAL"
+            intro="Half of all PAL is issued in the first four years, three quarters in eight."
           />
           <Card>
             <EmissionChart eras={12} />
@@ -51,7 +51,7 @@ export default function TokenomicsPage() {
             {timeline.map((e) => (
               <li key={e.era} className="grid gap-1.5 rounded-xl border border-rim bg-deep/60 p-4">
                 <span className="font-mono text-xs text-aether">Era {e.era}</span>
-                <span className="font-mono text-lg text-starlight">{formatAet(e.rewardWei, 8)} AET</span>
+                <span className="font-mono text-lg text-starlight">{formatAet(e.rewardWei, 8)} PAL</span>
                 <span className="text-xs text-dusk">
                   blocks {formatInt(e.firstBlock)}–{formatInt(e.lastBlock)}
                 </span>
@@ -95,8 +95,8 @@ export default function TokenomicsPage() {
             </div>
             <KeyValueList
               rows={[
-                { label: 'Scheduled mining issuance', value: `${formatAet(total, 18)} AET`, hint: 'Exact, from integer arithmetic.' },
-                { label: 'Geometric limit', value: '16,819,200 AET', hint: 'Rounding leaves the schedule 201,830,400 wei below it.' },
+                { label: 'Scheduled mining issuance', value: `${formatAet(total, 18)} PAL`, hint: 'Exact, from integer arithmetic.' },
+                { label: 'Geometric limit', value: '16,819,200 PAL', hint: 'Rounding leaves the schedule 201,830,400 wei below it.' },
                 { label: 'Circulating supply', value: 'Lower than issuance', hint: 'Burned base fees are removed permanently.' },
                 { label: 'Allocation', value: '100% to miners' },
               ]}

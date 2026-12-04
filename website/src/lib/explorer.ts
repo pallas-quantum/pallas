@@ -1,5 +1,5 @@
 // Explorer queries, answered directly from the node's JSON-RPC.
-// Aetherion type-0x50 transactions carry `publicKey`/`signature` in place of
+// Pallas type-0x50 transactions carry `publicKey`/`signature` in place of
 // ECDSA v/r/s; both are shown when the node returns them.
 
 import { networkConfig, type NetworkKey } from './config';

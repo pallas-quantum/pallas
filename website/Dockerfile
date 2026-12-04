@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# Production image for the Aetherion website (Next.js standalone output).
+# Production image for the Pallas website (Next.js standalone output).
 
 FROM node:22-alpine AS deps
 WORKDIR /app

@@ -1,4 +1,4 @@
-// AET issuance schedule. Mirrors research/tokenomics/emission.py and
+// PAL issuance schedule. Mirrors research/tokenomics/emission.py and
 // docs/specs/tokenomics.md; the unit tests pin the same exact totals.
 // These are PROPOSED protocol parameters, computed here, not observed on a chain.
 

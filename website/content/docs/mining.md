@@ -1,7 +1,7 @@
 ---
 title: Mining
 status: planned
-summary: How Aetherion mining will work. Mining opens with the public testnet.
+summary: How Pallas mining will work. Mining opens with the public testnet.
 ---
 
 # Mining
@@ -12,13 +12,13 @@ summary: How Aetherion mining will work. Mining opens with the public testnet.
 
 Miners assemble blocks of valid type-`0x50` transactions and search for an Ethash proof that meets the current difficulty. The first valid block extends the chain, and its miner receives:
 
-- the block reward (1 AET in the first era, proposed);
+- the block reward (1 PAL in the first era, proposed);
 - all priority fees in the block;
 - the miner's share of the base fee (30%, proposed).
 
 ## Software
 
-Because Aetherion uses unmodified Ethash, existing Ethash miners will work through:
+Because Pallas uses unmodified Ethash, existing Ethash miners will work through:
 
 - `eth_getWork` / `eth_submitWork` against your own node (solo mining), or
 - a stratum pool connected to a full node.

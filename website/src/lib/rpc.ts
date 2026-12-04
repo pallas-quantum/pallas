@@ -1,6 +1,6 @@
 // Minimal JSON-RPC 2.0 client over fetch.
 // Plain JSON-RPC is used instead of ethers.js because ethers cannot parse
-// Aetherion's type-0x50 transactions; the node returns them as JSON objects,
+// Pallas's type-0x50 transactions; the node returns them as JSON objects,
 // which this client passes through untouched.
 
 const DEFAULT_TIMEOUT_MS = 6000;

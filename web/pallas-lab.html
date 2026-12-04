@@ -1,4 +1,4 @@
-<title>Aetherion PQ Lab</title>
+<title>Pallas PQ Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -114,8 +114,8 @@ footer { font-size: 0.82rem; color: var(--muted); display: grid; gap: 6px; }
 
 <div class="wrap">
   <header>
-    <span class="eyebrow">Aetherion · post-quantum proof-of-work L1</span>
-    <h1>Sign an Aetherion transaction with ML-DSA-65</h1>
+    <span class="eyebrow">Pallas · post-quantum proof-of-work L1</span>
+    <h1>Sign a Pallas transaction with ML-DSA-65</h1>
     <p class="muted">This lab runs the protocol's reference transaction rules in your browser. Keys are generated and used locally and never leave this page.</p>
     <div class="status" role="status">
       <strong>Phase 1: protocol research.</strong>
@@ -144,7 +144,7 @@ footer { font-size: 0.82rem; color: var(--muted); display: grid; gap: 6px; }
           <dt>Secret key</dt><dd id="k-sk">—</dd>
           <dt>Keygen time</dt><dd id="k-time">—</dd>
         </dl>
-        <p class="muted" style="font-size:0.8rem">Address = last 20 bytes of keccak256("AETHERION-AUTHKEY-v1" ‖ 0x01 ‖ publicKey). The secret key is never displayed.</p>
+        <p class="muted" style="font-size:0.8rem">Address = last 20 bytes of keccak256("PALLAS-AUTHKEY-v1" ‖ 0x01 ‖ publicKey). The secret key is never displayed.</p>
 
         <h3>2 · Transaction (type 0x50)</h3>
         <form id="tx-form" class="row" style="grid-template-columns: minmax(0,1fr)">
@@ -159,7 +159,7 @@ footer { font-size: 0.82rem; color: var(--muted); display: grid; gap: 6px; }
             <input id="f-to" value="0x00000000000000000000000000000000000a0e01" spellcheck="false" autocomplete="off">
           </label>
           <div class="row">
-            <label for="f-value">Value (AET)<input id="f-value" value="1.5" inputmode="decimal" autocomplete="off"></label>
+            <label for="f-value">Value (PAL)<input id="f-value" value="1.5" inputmode="decimal" autocomplete="off"></label>
             <label for="f-nonce">Nonce<input id="f-nonce" value="0" inputmode="numeric" autocomplete="off"></label>
             <label for="f-gas">Gas limit<input id="f-gas" value="60000" inputmode="numeric" autocomplete="off"></label>
           </div>
@@ -176,7 +176,7 @@ footer { font-size: 0.82rem; color: var(--muted); display: grid; gap: 6px; }
           <dt>Sign time</dt><dd id="t-time">—</dd>
         </dl>
         <div class="sizes" aria-label="Size comparison">
-          <div class="bar"><span>Aetherion 0x50</span><span class="track"><span class="fill" id="bar-pq" style="width:0"></span></span><span class="n" id="bar-pq-n">—</span></div>
+          <div class="bar"><span>Pallas 0x50</span><span class="track"><span class="fill" id="bar-pq" style="width:0"></span></span><span class="n" id="bar-pq-n">—</span></div>
           <div class="bar"><span>Ethereum 1559 (ECDSA)</span><span class="track"><span class="fill legacy" style="width:2.06%"></span></span><span class="n">≈110 B</span></div>
         </div>
         <div class="hexbox" id="t-hex" aria-label="Encoded transaction hex">Sign a transaction to see its encoding.</div>
@@ -199,8 +199,8 @@ footer { font-size: 0.82rem; color: var(--muted); display: grid; gap: 6px; }
   <section aria-labelledby="money-title">
     <div class="section-head">
       <span class="eyebrow">Monetary policy · computed, not observed</span>
-      <h2 id="money-title">Scheduled AET issuance</h2>
-      <p class="muted">1 AET per block, halving every 8,409,600 blocks (4 × 365 days at 15 s), integer right-shift. No premine. Computed below in your browser with BigInt; it matches <code>research/tokenomics/emission.py</code>.</p>
+      <h2 id="money-title">Scheduled PAL issuance</h2>
+      <p class="muted">1 PAL per block, halving every 8,409,600 blocks (4 × 365 days at 15 s), integer right-shift. No premine. Computed below in your browser with BigInt; it matches <code>research/tokenomics/emission.py</code>.</p>
     </div>
     <div class="grid2">
       <div class="panel">
@@ -209,11 +209,11 @@ footer { font-size: 0.82rem; color: var(--muted); display: grid; gap: 6px; }
       <div class="panel">
         <dl class="kv">
           <dt>Total scheduled</dt><dd id="m-total">—</dd>
-          <dt>Geometric limit</dt><dd>16,819,200 AET</dd>
+          <dt>Geometric limit</dt><dd>16,819,200 PAL</dd>
           <dt>Rounding shortfall</dt><dd id="m-short">—</dd>
           <dt>Reward eras</dt><dd id="m-eras">—</dd>
           <dt>Last rewarded block</dt><dd id="m-last">—</dd>
-          <dt>Era-0 issuance</dt><dd>5,760 AET / day</dd>
+          <dt>Era-0 issuance</dt><dd>5,760 PAL / day</dd>
           <dt>Base fee</dt><dd>70 % burned / 30 % miner (open decision)</dd>
         </dl>
         <p class="muted" style="font-size:0.82rem">Circulating supply will be lower than scheduled issuance because base fees are burned. This is a schedule, not a verified hard cap.</p>
@@ -256,7 +256,7 @@ footer { font-size: 0.82rem; color: var(--muted); display: grid; gap: 6px; }
   </section>
 
   <footer>
-    <p>Aetherion uses post-quantum signatures for transaction authentication. It is not "quantum-proof", and nothing has been audited.</p>
+    <p>Pallas uses post-quantum signatures for transaction authentication. It is not "quantum-proof", and nothing has been audited.</p>
     <p>Crypto: <span class="mono">@noble/post-quantum 0.7.1</span> (passes NIST ACVP ML-DSA-65 keyGen and sigVer vectors in the repo's tests) · <span class="mono">@noble/hashes 2.4.0</span>, loaded from jsDelivr.</p>
   </footer>
 </div>
@@ -272,9 +272,9 @@ const TX_TYPE = 0x50;
 const SCHEME = 0x01;
 const PK_SIZE = 1952, SIG_SIZE = 3309;
 const enc = (s) => new TextEncoder().encode(s);
-const SIG_CONTEXT = enc('AETHERION-TX-v1');
-const AUTH_DOMAIN = enc('AETHERION-AUTHKEY-v1');
-const KDF_SALT = enc('AETHERION-KDF-v1');
+const SIG_CONTEXT = enc('PALLAS-TX-v1');
+const AUTH_DOMAIN = enc('PALLAS-AUTHKEY-v1');
+const KDF_SALT = enc('PALLAS-KDF-v1');
 
 const concat = (...parts) => {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
@@ -346,8 +346,8 @@ function verifyTx(tx, expectedChainId) {
 // ---- Self-check against vectors/pqtx-v1.json
 const TEST_SEED = Uint8Array.from({ length: 64 }, (_, i) => i);
 const VECTOR = {
-  address: 'd14bbd51a65c07961a6cc384715293adc1d6d748',
-  txHash: '9758c8d64145de82d0012edf297e9dd9cc371033a43c75309921ea7ffdbb05dd',
+  address: '9f30edd45538aeab242d95805bce99ebbbb28f7c',
+  txHash: 'fb05e20ec1261398e801e931545607b83851f9ebeef8cdd1ae5923277aa10f9b',
 };
 const vectorTx = () => ({
   chainId: 3829100n, nonce: 0n, maxPriorityFeePerGas: 1_000_000_000n, maxFeePerGas: 30_000_000_000n,
@@ -478,7 +478,7 @@ $('a-flip').addEventListener('click', () => log('One signature bit flipped', () 
   sig[Math.floor(Math.random() * sig.length)] ^= 1 << Math.floor(Math.random() * 8);
   verifyTx({ ...state.signed.tx, signature: sig }, chain());
 }));
-$('a-value').addEventListener('click', () => log('Value raised by 1,000 AET after signing', () =>
+$('a-value').addEventListener('click', () => log('Value raised by 1,000 PAL after signing', () =>
   verifyTx({ ...state.signed.tx, value: state.signed.tx.value + 1000n * 10n ** 18n }, chain())));
 $('a-replay').addEventListener('click', () => {
   const target = otherChain(state.signed.tx.chainId);
@@ -488,7 +488,7 @@ $('a-replay').addEventListener('click', () => {
 $('a-swap').addEventListener('click', () => log('Signed by key #1 while claiming key #0 address', () => {
   verifyTx(signTx({ ...state.signed.tx, from: state.signed.tx.from }, state.key2), chain());
 }));
-$('a-noctx').addEventListener('click', () => log('Signed without the AETHERION-TX-v1 context', () => {
+$('a-noctx').addEventListener('click', () => log('Signed without the PALLAS-TX-v1 context', () => {
   const sig = ml_dsa65.sign(signingMessage(state.signed.tx), state.key.secretKey);
   verifyTx({ ...state.signed.tx, signature: sig }, chain());
 }));
@@ -501,12 +501,12 @@ const fmtAet = (wei) => {
 };
 function renderEmission() {
   let total = 0n;
-  const points = [{ year: 0, aet: 0 }];
+  const points = [{ year: 0, supply: 0 }];
   for (let era = 0n; era < 60n; era++) {
     total += (R >> era) * H;
-    if (era < 12n) points.push({ year: Number(era + 1n) * 4, aet: Number(total / 10n ** 12n) / 1e6 });
+    if (era < 12n) points.push({ year: Number(era + 1n) * 4, supply: Number(total / 10n ** 12n) / 1e6 });
   }
-  $('m-total').textContent = fmtAet(total) + ' AET';
+  $('m-total').textContent = fmtAet(total) + ' PAL';
   $('m-short').textContent = `${(2n * H * R - total).toLocaleString('en-US')} wei`;
   $('m-eras').textContent = '60 (reward 10^18 >> 59 = 1 wei is the last)';
   $('m-last').textContent = `${(60n * H).toLocaleString('en-US')} (~240 years)`;
@@ -532,12 +532,12 @@ function renderEmission() {
   add('line', { x1: L, x2: W - Rm, y1: y(16_819_200), y2: y(16_819_200), class: 'guide' });
   add('text', { x: W - Rm, y: y(16_819_200) - 6, 'text-anchor': 'end' }, '16.82M limit');
   // Issuance is linear within each era, so straight segments between era ends are exact.
-  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.year).toFixed(1)},${y(p.aet).toFixed(1)}`).join(' ');
+  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.year).toFixed(1)},${y(p.supply).toFixed(1)}`).join(' ');
   add('path', { d: `${d} L${x(48)},${y(0)} L${x(0)},${y(0)} Z`, class: 'area' });
   add('path', { d, class: 'curve' });
   for (const p of points.slice(1, 4)) {
-    add('circle', { cx: x(p.year), cy: y(p.aet), r: 3.5, class: 'dot' });
-    add('text', { x: x(p.year) + 6, y: y(p.aet) + 14 }, `${(p.aet / 1e6).toFixed(2)}M`);
+    add('circle', { cx: x(p.year), cy: y(p.supply), r: 3.5, class: 'dot' });
+    add('text', { x: x(p.year) + 6, y: y(p.supply) + 14 }, `${(p.supply / 1e6).toFixed(2)}M`);
   }
 }
 

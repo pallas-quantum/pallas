@@ -18,9 +18,9 @@ test('emission matches research/tokenomics/emission.py', () => {
 test('search classification', () => {
   assert.deepEqual(classifySearch(' 1024 '), { kind: 'block', id: '1024' });
   assert.equal(classifySearch('0x' + 'ab'.repeat(32)).kind, 'hash');
-  assert.deepEqual(classifySearch('D14BBD51A65C07961A6CC384715293ADC1D6D748'), {
+  assert.deepEqual(classifySearch('9F30EDD45538AEAB242D95805BCE99EBBBB28F7C'), {
     kind: 'address',
-    address: '0xd14bbd51a65c07961a6cc384715293adc1d6d748',
+    address: '0x9f30edd45538aeab242d95805bce99ebbbb28f7c',
   });
   assert.equal(classifySearch('').kind, 'invalid');
   assert.equal(classifySearch('0x123').kind, 'invalid');

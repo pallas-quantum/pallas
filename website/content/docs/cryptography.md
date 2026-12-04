@@ -1,7 +1,7 @@
 ---
 title: Cryptography
 status: specified
-summary: The primitives Aetherion uses and how they are chosen.
+summary: The primitives Pallas uses and how they are chosen.
 ---
 
 # Cryptography
@@ -15,10 +15,10 @@ summary: The primitives Aetherion uses and how they are chosen.
 
 ## Rules
 
-1. **No invented primitives.** Aetherion only composes standardised algorithms.
+1. **No invented primitives.** Pallas only composes standardised algorithms.
 2. **Established implementations.** The node will use Go's standard library `crypto/mldsa`. The reference implementation and this website use `@noble/post-quantum`.
 3. **Known-answer tests.** Implementations must pass NIST ACVP vectors. The reference implementation passes 25 ML-DSA-65 key-generation and 15 signature-verification vectors.
-4. **Domain separation.** Signatures carry an Aetherion context string, and every derived value carries a versioned label.
+4. **Domain separation.** Signatures carry a Pallas context string, and every derived value carries a versioned label.
 
 ## Algorithm agility
 
@@ -26,4 +26,4 @@ Each transaction carries a `scheme` byte. Only `0x01` (ML-DSA-65) is valid today
 
 ## Not post-quantum
 
-The EVM's `ecrecover` precompile remains for compatibility. Contracts that authorise actions with ECDSA signatures (for example EIP-2612 permits) are **not** protected by Aetherion's post-quantum transaction signatures.
+The EVM's `ecrecover` precompile remains for compatibility. Contracts that authorise actions with ECDSA signatures (for example EIP-2612 permits) are **not** protected by Pallas's post-quantum transaction signatures.

@@ -1,4 +1,4 @@
-// Aetherion PQ transaction (EIP-2718 type 0x50): encoding, signing, decoding
+// Pallas PQ transaction (EIP-2718 type 0x50): encoding, signing, decoding
 // and stateless verification. Spec: docs/specs/pq-transactions.md §5–§7.
 //
 // Stateful checks (nonce, balance, KeyRegistry lookup, EIP-3607 "sender has
@@ -19,7 +19,7 @@ import {
 } from './keys.mjs';
 
 export const TX_TYPE = 0x50;
-export const SIG_CONTEXT = utf8('AETHERION-TX-v1');
+export const SIG_CONTEXT = utf8('PALLAS-TX-v1');
 
 const UNSIGNED_FIELD_COUNT = 12;
 const SIGNED_FIELD_COUNT = 13;

@@ -4,8 +4,8 @@ Status: **Draft — Phase 1.** Reference implementation: `reference/pq-tx/` (all
 
 ## 1. Goals
 
-- Every transaction is authenticated by ML-DSA-65 (NIST FIPS 204). No ECDSA-authenticated transaction is valid on any Aetherion network, from genesis.
-- Signatures are domain-separated by chain ID and by an Aetherion-specific context string.
+- Every transaction is authenticated by ML-DSA-65 (NIST FIPS 204). No ECDSA-authenticated transaction is valid on any Pallas network, from genesis.
+- Signatures are domain-separated by chain ID and by a Pallas-specific context string.
 - Each transaction has exactly one valid byte encoding (no hash malleability by third parties).
 - Accounts can rotate their key without changing address.
 
@@ -14,7 +14,7 @@ Status: **Draft — Phase 1.** Reference implementation: `reference/pq-tx/` (all
 | Item | Value |
 |---|---|
 | Signature scheme | ML-DSA-65, FIPS 204, *pure* (not HashML-DSA), external interface (Alg. 2/3) |
-| Context string `ctx` | ASCII `AETHERION-TX-v1` (15 bytes) |
+| Context string `ctx` | ASCII `PALLAS-TX-v1` (15 bytes) |
 | Public key / signature / secret key size | 1952 / 3309 / 4032 bytes |
 | Hash | Keccak-256 (Ethereum variant), as used by the EVM |
 | Scheme identifier | `0x01` = ML-DSA-65. Other values are invalid in v1. |
@@ -26,7 +26,7 @@ Validated against: 25 NIST ACVP keyGen vectors and 15 ACVP sigVer vectors (exter
 ## 3. Key derivation (wallets)
 
 ```
-keySeed_i = HKDF-SHA256(ikm = masterSeed, salt = "AETHERION-KDF-v1",
+keySeed_i = HKDF-SHA256(ikm = masterSeed, salt = "PALLAS-KDF-v1",
                         info = "ml-dsa-65/" || u32be(i), L = 32)
 (pk_i, sk_i) = ML-DSA-65.KeyGen_internal(keySeed_i)        # FIPS 204 Alg. 6, ξ = keySeed_i
 ```
@@ -38,7 +38,7 @@ keySeed_i = HKDF-SHA256(ikm = masterSeed, salt = "AETHERION-KDF-v1",
 ## 4. Authentication key and address
 
 ```
-authKeyHash(scheme, pk) = keccak256("AETHERION-AUTHKEY-v1" || u8(scheme) || pk)
+authKeyHash(scheme, pk) = keccak256("PALLAS-AUTHKEY-v1" || u8(scheme) || pk)
 address(pk)             = authKeyHash(0x01, pk)[12:32]           # 20 bytes
 ```
 *[ref]*
@@ -69,7 +69,7 @@ Integers use minimal big-endian encoding (zero = empty string); leading zero byt
 
 ```
 signingMessage = 0x50 || rlp(fields[0..11])
-signature      = ML-DSA-65.Sign(sk, M = signingMessage, ctx = "AETHERION-TX-v1")
+signature      = ML-DSA-65.Sign(sk, M = signingMessage, ctx = "PALLAS-TX-v1")
 txHash         = keccak256(0x50 || rlp(fields[0..12]))
 ```
 
@@ -93,7 +93,7 @@ else:        require k == r
 require ML-DSA-65.Verify(tx.publicKey, signingMessage, tx.signature, ctx) == true
 ```
 
-- **Rotation (planned, Phase 2 contract):** `rotate(bytes32 newAuthKeyHash, bytes newPublicKey, bytes proof)`, called by the account itself. `proof` is an ML-DSA-65 signature by the *new* key over `("AETHERION-ROTATE-v1", chainId, account, newAuthKeyHash, registryNonce)`, checked via the verify precompile (§8). This prevents rotating to a key nobody holds.
+- **Rotation (planned, Phase 2 contract):** `rotate(bytes32 newAuthKeyHash, bytes newPublicKey, bytes proof)`, called by the account itself. `proof` is an ML-DSA-65 signature by the *new* key over `("PALLAS-ROTATE-v1", chainId, account, newAuthKeyHash, registryNonce)`, checked via the verify precompile (§8). This prevents rotating to a key nobody holds.
 - **Revocation / freeze:** setting `authKey = 0xff…ff` (no key hashes to it) permanently disables the account. Tested *[ref]*.
 - **Recovery:** a plain account whose key is lost **cannot be recovered**. Recovery requires a smart-contract wallet (guardians or timelock) that validates ML-DSA signatures via the precompile and ERC-1271. This is a documented limitation, not a gap to paper over.
 

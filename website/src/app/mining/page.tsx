@@ -10,7 +10,7 @@ import { MINING_SOFTWARE } from '@/lib/releases';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Mining',
-  description: 'Aetherion Proof of Work: Ethash mining, block rewards, halving schedule and ASERT difficulty.',
+  description: 'Pallas Proof of Work: Ethash mining, block rewards, halving schedule and ASERT difficulty.',
 };
 
 export default async function MiningPage() {
@@ -22,14 +22,14 @@ export default async function MiningPage() {
       <PageHeader
         eyebrow="Mining"
         title="Secure the chain with Proof of Work"
-        intro="Aetherion blocks are produced by permissionless Ethash miners. Mining opens with the public testnet."
+        intro="Pallas blocks are produced by permissionless Ethash miners. Mining opens with the public testnet."
       />
       <Container className="grid gap-16 py-14">
         <section className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <Card className="grid content-start gap-4">
             <div className="flex items-center gap-2">
               <Pickaxe size={20} className="text-aether" />
-              <h2 className="text-lg font-medium text-starlight">How Proof of Work secures Aetherion</h2>
+              <h2 className="text-lg font-medium text-starlight">How Proof of Work secures Pallas</h2>
             </div>
             <p className="text-sm leading-relaxed text-mist">
               Miners compete to find an Ethash proof whose hash meets the current difficulty target. The first valid block extends the
@@ -51,7 +51,7 @@ export default async function MiningPage() {
                 { label: 'Algorithm', value: 'Ethash' },
                 { label: 'Target block time', value: '15 s' },
                 { label: 'Difficulty rule', value: 'ASERT, 1 h half-life' },
-                { label: 'Initial block reward', value: '1 AET' },
+                { label: 'Initial block reward', value: '1 PAL' },
                 { label: 'Halving interval', value: '8,409,600 blocks (≈4 years)' },
                 { label: 'Fees to miner', value: '100% of tips + 30% of base fee' },
                 { label: 'Uncle rewards', value: 'None (open decision)' },
@@ -101,8 +101,8 @@ export default async function MiningPage() {
                   <td className={`${td} font-mono`}>
                     {formatInt(e.firstBlock)} – {formatInt(e.lastBlock)}
                   </td>
-                  <td className={`${td} text-right font-mono`}>{formatAet(e.rewardWei, 6)} AET</td>
-                  <td className={`${td} text-right font-mono`}>{formatAet(e.cumulativeWei, 0)} AET</td>
+                  <td className={`${td} text-right font-mono`}>{formatAet(e.rewardWei, 6)} PAL</td>
+                  <td className={`${td} text-right font-mono`}>{formatAet(e.cumulativeWei, 0)} PAL</td>
                   <td className={`${td} text-right font-mono`}>year {e.endsAfterYears.toFixed(0)}</td>
                 </tr>
               ))}
@@ -146,8 +146,8 @@ export default async function MiningPage() {
           <Card className="grid gap-3">
             <h3 className="font-medium text-starlight">Setup guide (planned)</h3>
             <ol className="grid list-decimal gap-1.5 pl-5 text-sm text-mist">
-              <li>Run a synced Aetherion full node with the mining RPC enabled.</li>
-              <li>Set your coinbase to an address from an Aetherion wallet you control.</li>
+              <li>Run a synced Pallas full node with the mining RPC enabled.</li>
+              <li>Set your coinbase to an address from a Pallas wallet you control.</li>
               <li>Point an Ethash miner at the node (solo) or at a pool's stratum endpoint.</li>
               <li>Watch hash rate, difficulty and found blocks in the node's logs and metrics.</li>
             </ol>

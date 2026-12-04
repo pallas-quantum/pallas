@@ -71,7 +71,7 @@ test('cross-chain replay rejected (testnet tx on mainnet and vice versa)', () =>
   rejects(() => verifyTx({ ...testnetTx, chainId: 38291n }, { chainId: 38291n }), 'ERR_SIGNATURE');
 });
 
-test('signature without the Aetherion context string is rejected (domain separation)', () => {
+test('signature without the Pallas context string is rejected (domain separation)', () => {
   const unsigned = { ...transferTx(), scheme: SCHEME_ML_DSA_65, publicKey: key0.publicKey, from: addressFromPublicKey(key0.publicKey) };
   const noCtx = ml_dsa65.sign(signingMessage(unsigned), key0.secretKey);
   rejects(() => verifyTx({ ...unsigned, signature: noCtx }, { chainId }), 'ERR_SIGNATURE');

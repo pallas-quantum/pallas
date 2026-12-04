@@ -1,5 +1,5 @@
 # Website + Caddy reverse proxy with automatic HTTPS.
-# Usage: set SITE_DOMAIN and the AETHERION_* variables in .env, then `docker compose up -d --build`.
+# Usage: set SITE_DOMAIN and the PALLAS_* variables in .env, then `docker compose up -d --build`.
 services:
   web:
     build:
@@ -10,11 +10,11 @@ services:
         NEXT_PUBLIC_CONTACT_EMAIL: ${NEXT_PUBLIC_CONTACT_EMAIL:-}
     restart: unless-stopped
     environment:
-      AETHERION_MAINNET_RPC: ${AETHERION_MAINNET_RPC:-}
-      AETHERION_TESTNET_RPC: ${AETHERION_TESTNET_RPC:-}
-      AETHERION_EXPLORER_API: ${AETHERION_EXPLORER_API:-}
-      AETHERION_CHAIN_ID: ${AETHERION_CHAIN_ID:-38291}
-      AETHERION_TESTNET_CHAIN_ID: ${AETHERION_TESTNET_CHAIN_ID:-382910}
+      PALLAS_MAINNET_RPC: ${PALLAS_MAINNET_RPC:-}
+      PALLAS_TESTNET_RPC: ${PALLAS_TESTNET_RPC:-}
+      PALLAS_EXPLORER_API: ${PALLAS_EXPLORER_API:-}
+      PALLAS_CHAIN_ID: ${PALLAS_CHAIN_ID:-38291}
+      PALLAS_TESTNET_CHAIN_ID: ${PALLAS_TESTNET_CHAIN_ID:-382910}
     expose:
       - "3000"
 

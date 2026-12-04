@@ -1,14 +1,14 @@
 ---
 title: Architecture
 status: specified
-summary: The layers of an Aetherion node and what changes relative to an Ethereum client.
+summary: The layers of a Pallas node and what changes relative to an Ethereum client.
 ---
 
 # Architecture
 
-An Aetherion node is a modified Ethereum execution client. It keeps the EVM, state trie and JSON-RPC, and changes consensus and transaction authentication.
+A Pallas node is a modified Ethereum execution client. It keeps the EVM, state trie and JSON-RPC, and changes consensus and transaction authentication.
 
-| Layer | Responsibility | Aetherion change |
+| Layer | Responsibility | Pallas change |
 |---|---|---|
 | Consensus | PoW validation, difficulty, fork choice, rewards | ASERT difficulty, reward schedule, no uncles, fee split |
 | Networking | devp2p / discv5 discovery, block and tx gossip | Own genesis and bootnodes; larger transaction size limits |
