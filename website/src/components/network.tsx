@@ -3,7 +3,7 @@ import { AlertTriangle, CircleDashed, Unplug } from 'lucide-react';
 import type { NetworkKey } from '@/lib/config';
 import type { BlockSummary, NetworkSnapshot, TxSummary } from '@/lib/network';
 import { formatAet, formatInt, shortHash, timeAgo } from '@/lib/format';
-import { Card, Pill, TableWrap, td, th } from './ui';
+import { Pill, TableWrap, td, th } from './ui';
 
 export function NetworkStatusPill({ snapshot }: { snapshot: NetworkSnapshot }) {
   switch (snapshot.state) {
@@ -28,7 +28,7 @@ export function NetworkNotice({ snapshot }: { snapshot: Exclude<NetworkSnapshot,
   if (snapshot.state === 'not-launched') {
     const isMainnet = network.key === 'mainnet';
     return (
-      <Card className="grid gap-3 border-dashed">
+      <div className="grid max-w-2xl gap-3">
         <div className="flex items-center gap-2 text-starlight">
           <CircleDashed size={18} className="text-aether" />
           <h3 className="font-medium">{isMainnet ? 'Mainnet has not launched' : 'Testnet is in development'}</h3>
@@ -44,22 +44,22 @@ export function NetworkNotice({ snapshot }: { snapshot: Exclude<NetworkSnapshot,
             See the roadmap
           </Link>
         </p>
-      </Card>
+      </div>
     );
   }
   if (snapshot.state === 'unreachable') {
     return (
-      <Card className="grid gap-2 border-fault/40">
+      <div className="grid max-w-2xl gap-2">
         <div className="flex items-center gap-2 text-fault">
           <Unplug size={18} />
           <h3 className="font-medium">Cannot reach the {network.name.toLowerCase()} node</h3>
         </div>
         <p className="text-sm text-mist">{snapshot.error}. Statistics are hidden until the node responds. This page retries automatically.</p>
-      </Card>
+      </div>
     );
   }
   return (
-    <Card className="grid gap-2 border-caution/40">
+    <div className="grid max-w-2xl gap-2">
       <div className="flex items-center gap-2 text-caution">
         <AlertTriangle size={18} />
         <h3 className="font-medium">Node reports the wrong chain</h3>
@@ -68,7 +68,7 @@ export function NetworkNotice({ snapshot }: { snapshot: Exclude<NetworkSnapshot,
         The configured RPC endpoint reports chain ID <span className="font-mono">{snapshot.actualChainId ?? 'unknown'}</span>, but{' '}
         {network.name} is chain ID <span className="font-mono">{network.chainId}</span>. Data from it is not shown.
       </p>
-    </Card>
+    </div>
   );
 }
 
@@ -78,7 +78,7 @@ export function NetworkTabs({ active, basePath }: { active: NetworkKey; basePath
     { key: 'testnet', label: 'Testnet' },
   ];
   return (
-    <div role="tablist" aria-label="Network" className="inline-flex rounded-[3px] border border-rim bg-abyss p-1">
+    <div role="tablist" aria-label="Network" className="inline-flex w-fit border border-rim/60 p-0.5">
       {tabs.map((tab) => (
         <Link
           key={tab.key}
@@ -86,7 +86,7 @@ export function NetworkTabs({ active, basePath }: { active: NetworkKey; basePath
           aria-selected={active === tab.key}
           href={`${basePath}?net=${tab.key}`}
           scroll={false}
-          className="rounded-[3px] px-4 py-1.5 text-sm text-mist transition-colors hover:text-starlight aria-selected:bg-shelf aria-selected:text-starlight"
+          className="px-4 py-1.5 text-sm text-dusk transition-colors hover:text-starlight aria-selected:bg-shelf aria-selected:text-marble"
         >
           {tab.label}
         </Link>

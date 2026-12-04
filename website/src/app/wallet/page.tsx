@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import { AlertTriangle, Globe, Laptop, Monitor, Puzzle, Smartphone, Terminal } from 'lucide-react';
-import { Card, Container, PageHeader, Pill, SectionHeading } from '@/components/ui';
+import { PageHeader, Pill, Section } from '@/components/ui';
 import { WALLET_PLATFORMS, type Platform } from '@/lib/releases';
 
 export const metadata: Metadata = {
@@ -8,69 +7,50 @@ export const metadata: Metadata = {
   description: 'Official Pallas wallets: release status, checksums and security guidance.',
 };
 
-const ICONS: Record<string, typeof Globe> = { web: Globe, extension: Puzzle, android: Smartphone, windows: Monitor, macos: Laptop, linux: Terminal };
+const WARNINGS = [
+  'Pallas will never ask for your recovery phrase or secret key through a website, chat or email.',
+  'Compare the SHA-256 checksum of every download with this page before installing it.',
+  'MetaMask and other ECDSA wallets cannot sign Pallas transactions. A site that asks you to connect one for PAL is not genuine.',
+  'A lost key cannot be recovered for a plain account. Keep the recovery phrase offline.',
+  'Testnet coins (tPAL) have no value and are never sold.',
+];
 
-function PlatformCard({ platform }: { platform: Platform }) {
-  const Icon = ICONS[platform.id] ?? Globe;
+function PlatformRow({ platform }: { platform: Platform }) {
   const release = platform.release;
   return (
-    <Card as="article" className="grid content-start gap-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Icon size={20} className="text-volt" />
-          <div>
-            <h3 className="font-medium text-starlight">{platform.name}</h3>
-            <p className="text-xs text-dusk">{platform.kind}</p>
-          </div>
-        </div>
-        {release ? <Pill tone="ok">v{release.version}</Pill> : <Pill>Not released</Pill>}
+    <div className="grid gap-x-6 gap-y-3 border-b border-rim/45 py-5 last:border-0 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.2fr)]">
+      <div className="grid gap-0.5">
+        <span className="text-starlight">{platform.name}</span>
+        <span className="text-xs text-dusk">{platform.kind}</span>
       </div>
-
-      {release ? (
-        <dl className="grid gap-2 text-sm">
-          <div className="flex justify-between gap-3">
-            <dt className="text-dusk">Released</dt>
-            <dd className="font-mono text-starlight">{release.date}</dd>
-          </div>
-          <div className="grid gap-1">
-            <dt className="text-dusk">SHA-256</dt>
-            <dd className="break-all font-mono text-xs text-starlight">{release.sha256}</dd>
-          </div>
-          <a href={release.url} className="mt-1 rounded-[3px] bg-marble px-4 py-2 text-center text-sm font-medium text-void">
-            Download v{release.version}
-          </a>
-          <ul className="list-disc pl-5 text-xs text-mist">
-            {release.notes.map((n) => (
-              <li key={n}>{n}</li>
-            ))}
-          </ul>
-        </dl>
-      ) : (
-        <dl className="grid gap-2 text-sm">
-          <div className="flex justify-between gap-3">
-            <dt className="text-dusk">Version</dt>
-            <dd className="text-mist">None yet</dd>
-          </div>
-          <div className="flex justify-between gap-3">
-            <dt className="text-dusk">Planned for</dt>
-            <dd className="text-right text-mist">{platform.plannedPhase}</dd>
-          </div>
-          <div className="flex justify-between gap-3">
-            <dt className="text-dusk">Checksum</dt>
-            <dd className="text-mist">Published with the release</dd>
-          </div>
-        </dl>
-      )}
-
-      <div className="grid gap-1.5 border-t border-rim/70 pt-3">
-        <h4 className="text-xs font-medium uppercase tracking-[0.12em] text-dusk">Installation</h4>
-        <ol className="list-decimal pl-5 text-sm text-mist">
-          {platform.install.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
+      <div className="grid content-start gap-1">
+        {release ? (
+          <>
+            <Pill tone="ok">
+              v{release.version}, {release.date}
+            </Pill>
+            <a href={release.url} className="w-fit text-sm text-aether hover:text-marble">
+              Download
+            </a>
+          </>
+        ) : (
+          <Pill>Not released</Pill>
+        )}
       </div>
-    </Card>
+      <div className="grid content-start gap-1 text-sm">
+        {release ? (
+          <>
+            <span className="text-xs text-dusk">SHA-256</span>
+            <span className="break-all font-mono text-xs text-starlight">{release.sha256}</span>
+          </>
+        ) : (
+          <>
+            <span className="text-xs text-dusk">Planned for</span>
+            <span className="text-mist">{platform.plannedPhase}</span>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -82,53 +62,63 @@ export default function WalletPage() {
         eyebrow="Wallet"
         title="Pallas wallets"
         intro="Official wallets generate ML-DSA-65 keys on your device and sign transactions locally. Your keys never leave your device."
-      />
-      <Container className="grid gap-14 py-14">
+      >
         {!anyReleased && (
-          <Card className="flex gap-3 border-caution/40">
-            <AlertTriangle size={20} className="mt-0.5 shrink-0 text-caution" />
-            <div className="grid gap-1">
-              <h2 className="font-medium text-starlight">No wallet has been released yet</h2>
-              <p className="text-sm text-mist">
-                Any file or app offered as an "Pallas wallet" today is not from this project. Releases will appear on this page with a
-                version, date and SHA-256 checksum. The web wallet is planned for the public testnet.
-              </p>
-            </div>
-          </Card>
-        )}
-
-        <section className="grid gap-6">
-          <SectionHeading eyebrow="Platforms" title="Release status" />
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {WALLET_PLATFORMS.map((p) => (
-              <PlatformCard key={p.id} platform={p} />
-            ))}
+          <div className="pt-2">
+            <Pill tone="caution">No wallet has been released yet. Any app offered as a Pallas wallet today is not from this project.</Pill>
           </div>
-        </section>
+        )}
+      </PageHeader>
 
-        <section className="grid gap-6 lg:grid-cols-2">
-          <Card className="grid content-start gap-3">
-            <h2 className="text-lg font-medium text-starlight">Security warnings</h2>
-            <ul className="grid list-disc gap-2 pl-5 text-sm leading-relaxed text-mist">
-              <li>Pallas will never ask for your recovery phrase or secret key through a website, chat or email.</li>
-              <li>Verify the SHA-256 checksum of every download against this page before installing.</li>
-              <li>MetaMask and other ECDSA wallets cannot sign Pallas transactions. A site that asks you to connect one for PAL is not genuine.</li>
-              <li>A lost key cannot be recovered for a plain account. Store the recovery phrase offline.</li>
-              <li>Testnet coins (tPAL) have no value and are never sold.</li>
-            </ul>
-          </Card>
-          <Card className="grid content-start gap-3">
-            <h2 className="text-lg font-medium text-starlight">Larger keys, explained</h2>
-            <p className="text-sm leading-relaxed text-mist">
-              ML-DSA-65 public keys are 1,952 bytes and signatures are 3,309 bytes, compared with 33 and 65 bytes for ECDSA. Your
-              address stays a familiar 20-byte hex string. Transactions are larger (about 5.3 KB), which the fee schedule accounts for.
-            </p>
-            <p className="text-sm leading-relaxed text-mist">
-              Pallas wallets will support key rotation: you can replace an account's key without changing its address.
-            </p>
-          </Card>
-        </section>
-      </Container>
+      <Section label="Release status" id="releases">
+        <div className="border-y border-rim/45">
+          {WALLET_PLATFORMS.map((p) => (
+            <PlatformRow key={p.id} platform={p} />
+          ))}
+        </div>
+        <p className="mt-4 max-w-2xl text-sm text-dusk">
+          Each release will be listed here with its version, date and SHA-256 checksum. The web wallet comes first, with the public
+          testnet.
+        </p>
+      </Section>
+
+      <Section label="Installing a release" id="install">
+        <ol className="grid max-w-2xl gap-3 text-mist">
+          {[
+            'Download only from a link on this page or a store listing linked from it.',
+            'Compute the file’s SHA-256 checksum and compare it with the value listed here.',
+            'Create a wallet and write the recovery phrase down offline before funding it.',
+          ].map((step, i) => (
+            <li key={step} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-2">
+              <span className="font-mono text-sm text-dusk">{i + 1}</span>
+              <span>{step}</span>
+            </li>
+          ))}
+        </ol>
+      </Section>
+
+      <Section label="Security warnings" id="security">
+        <ul className="border-y border-rim/45">
+          {WARNINGS.map((w) => (
+            <li key={w} className="border-b border-rim/45 py-4 text-mist last:border-0">
+              {w}
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section label="Key sizes" id="keys">
+        <div className="grid max-w-2xl gap-4 text-mist">
+          <p className="font-display text-[1.75rem] leading-[1.2] text-marble sm:text-[2.1rem]">
+            Your address stays a familiar 20-byte hex string. The keys behind it are larger.
+          </p>
+          <p>
+            ML-DSA-65 public keys are 1,952 bytes and signatures 3,309 bytes, compared with 33 and 65 bytes for ECDSA. A transfer is
+            about 5.3 KB, which the fee schedule accounts for. Pallas wallets will support key rotation: you can replace an
+            account’s key without changing its address.
+          </p>
+        </div>
+      </Section>
     </>
   );
 }

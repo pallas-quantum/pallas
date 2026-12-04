@@ -1,5 +1,5 @@
 import { ExplorerState } from '@/components/ExplorerState';
-import { Card, Container, KeyValueList, PageHeader, Pill } from '@/components/ui';
+import { KeyValueList, PageHeader, Pill, Section } from '@/components/ui';
 import { networkConfig } from '@/lib/config';
 import { getAddress } from '@/lib/explorer';
 import { formatAet, formatInt, shortHash } from '@/lib/format';
@@ -22,13 +22,14 @@ export default async function AddressPage({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader eyebrow={`Explorer · ${config.name}`} title={result.status === 'ok' && result.data.isContract ? 'Contract' : 'Account'} />
-      <Container className="grid gap-8 py-12">
+      <Section label="Details" id="details">
+        <div className="grid gap-10">
         {result.status !== 'ok' ? (
           <ExplorerState result={result} net={net} what="address" />
         ) : (
           <>
-            <Card>
-              <KeyValueList
+            <KeyValueList
+                framed
                 rows={[
                   { label: 'Address', value: result.data.address },
                   { label: 'Balance', value: `${formatAet(result.data.balance, 18)} ${config.symbol}` },
@@ -40,14 +41,14 @@ export default async function AddressPage({ params, searchParams }: Props) {
                   ...(result.data.isContract ? [{ label: 'Bytecode', value: `${formatInt(result.data.codeBytes)} bytes` }] : []),
                 ]}
               />
-            </Card>
             <p className="text-sm text-dusk">
               Full transaction history, token balances and contract source verification require the explorer indexer, which is planned
               for the public testnet.
             </p>
           </>
         )}
-      </Container>
+        </div>
+      </Section>
     </>
   );
 }

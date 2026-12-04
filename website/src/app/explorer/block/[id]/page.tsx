@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ExplorerState } from '@/components/ExplorerState';
-import { Card, Container, KeyValueList, PageHeader } from '@/components/ui';
+import { KeyValueList, PageHeader, Section } from '@/components/ui';
 import { networkConfig } from '@/lib/config';
 import { blockReward } from '@/lib/emission';
 import { getBlock } from '@/lib/explorer';
@@ -25,19 +25,20 @@ export default async function BlockPage({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader eyebrow={`Explorer · ${config.name}`} title={result.status === 'ok' ? `Block ${formatInt(result.data.number)}` : 'Block'} />
-      <Container className="grid gap-8 py-12">
+      <Section label="Details" id="details">
+        <div className="grid gap-10">
         {result.status !== 'ok' ? (
           <ExplorerState result={result} net={net} what="block" />
         ) : (
           <>
-            <Card>
-              <KeyValueList
+            <KeyValueList
+                framed
                 rows={[
                   { label: 'Hash', value: result.data.hash },
                   {
                     label: 'Parent',
                     value: (
-                      <Link href={`/explorer/block/${result.data.parentHash}?net=${net}`} className="text-volt hover:underline">
+                      <Link href={`/explorer/block/${result.data.parentHash}?net=${net}`} className="text-aether hover:text-marble">
                         {result.data.parentHash}
                       </Link>
                     ),
@@ -46,7 +47,7 @@ export default async function BlockPage({ params, searchParams }: Props) {
                   {
                     label: 'Miner',
                     value: (
-                      <Link href={`/explorer/address/${result.data.miner}?net=${net}`} className="text-volt hover:underline">
+                      <Link href={`/explorer/address/${result.data.miner}?net=${net}`} className="text-aether hover:text-marble">
                         {result.data.miner}
                       </Link>
                     ),
@@ -65,7 +66,6 @@ export default async function BlockPage({ params, searchParams }: Props) {
                   { label: 'Extra data', value: result.data.extraData },
                 ]}
               />
-            </Card>
             <section className="grid gap-3">
               <h2 className="text-lg font-medium text-starlight">Transactions ({result.data.transactions.length})</h2>
               {result.data.transactions.length === 0 ? (
@@ -74,7 +74,7 @@ export default async function BlockPage({ params, searchParams }: Props) {
                 <ul className="grid gap-1.5">
                   {result.data.transactions.map((hash) => (
                     <li key={hash}>
-                      <Link href={`/explorer/tx/${hash}?net=${net}`} className="break-all font-mono text-sm text-volt hover:underline">
+                      <Link href={`/explorer/tx/${hash}?net=${net}`} className="break-all font-mono text-sm text-aether hover:text-marble">
                         {hash}
                       </Link>
                     </li>
@@ -84,7 +84,8 @@ export default async function BlockPage({ params, searchParams }: Props) {
             </section>
           </>
         )}
-      </Container>
+        </div>
+      </Section>
     </>
   );
 }

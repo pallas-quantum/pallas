@@ -3,24 +3,12 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { CodeBlock } from '@/components/CodeBlock';
 import { PqPlayground } from '@/components/PqPlayground';
-import { Card, Container, PageHeader, Pill, SectionHeading } from '@/components/ui';
+import { PageHeader, Pill, Section } from '@/components/ui';
 
 export const metadata: Metadata = {
   title: 'Developers',
   description: 'Build on Pallas: RPC, Solidity, the TypeScript SDK and post-quantum transaction signing.',
 };
-
-const SECTIONS = [
-  { id: 'getting-started', label: 'Getting started' },
-  { id: 'full-node', label: 'Run a full node' },
-  { id: 'rpc', label: 'Connect to RPC' },
-  { id: 'contracts', label: 'Deploy smart contracts' },
-  { id: 'solidity', label: 'Solidity development' },
-  { id: 'sdk', label: 'TypeScript SDK' },
-  { id: 'signing', label: 'Transaction signing' },
-  { id: 'playground', label: 'PQ authentication' },
-  { id: 'api', label: 'API reference' },
-];
 
 const REFERENCE_TESTS = `git clone <pallas repository>
 cd pallas/reference/pq-tx
@@ -74,6 +62,9 @@ const context = new TextEncoder().encode('PALLAS-TX-v1');
 const signature = ml_dsa65.sign(signingMessage, secretKey, { context });   // 3,309 bytes
 const ok = ml_dsa65.verify(signature, signingMessage, publicKey, { context });`;
 
+const link = 'inline-flex w-fit items-center gap-1.5 text-sm text-aether hover:text-marble';
+const intro = 'max-w-2xl text-mist';
+
 export default function DevelopersPage() {
   return (
     <>
@@ -82,113 +73,111 @@ export default function DevelopersPage() {
         title="Build on Pallas"
         intro="An EVM chain where every transaction carries a post-quantum signature. Your Solidity stays the same; how you sign changes."
       />
-      <Container className="grid gap-12 py-14 lg:grid-cols-[13rem_minmax(0,1fr)]">
-        <nav aria-label="On this page" className="hidden lg:block">
-          <ul className="sticky top-24 grid gap-1 text-sm">
-            {SECTIONS.map((s) => (
-              <li key={s.id}>
-                <a href={`#${s.id}`} className="block rounded-[3px] px-3 py-1.5 text-mist hover:bg-shelf hover:text-starlight">
-                  {s.label}
-                </a>
-              </li>
+
+      <Section label="What exists today" id="getting-started">
+        <div className="grid gap-8">
+          <dl className="border-y border-rim/45">
+            {[
+              { tone: 'ok' as const, k: 'Available', v: 'Protocol specs, the reference transaction codec and its test vectors' },
+              { tone: 'aether' as const, k: 'Phase 2', v: 'Node, local devnet, KeyRegistry and the ML-DSA verify precompile' },
+              { tone: 'neutral' as const, k: 'Phase 3', v: 'Public testnet RPC, SDK, wallet, faucet and explorer API' },
+            ].map((r) => (
+              <div key={r.k} className="grid gap-1 border-b border-rim/45 py-4 last:border-0 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
+                <dt>
+                  <Pill tone={r.tone}>{r.k}</Pill>
+                </dt>
+                <dd className="text-mist">{r.v}</dd>
+              </div>
             ))}
-          </ul>
-        </nav>
-
-        <div className="grid min-w-0 gap-16">
-          <section id="getting-started" className="grid scroll-mt-24 gap-5">
-            <SectionHeading eyebrow="Getting started" title="What exists today" />
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Card className="grid content-start gap-2">
-                <Pill tone="ok" className="w-fit">Available</Pill>
-                <p className="text-sm text-mist">Protocol specs, the reference transaction codec and its test vectors.</p>
-              </Card>
-              <Card className="grid content-start gap-2">
-                <Pill tone="info" className="w-fit">Phase 2</Pill>
-                <p className="text-sm text-mist">Node, local devnet, KeyRegistry and the ML-DSA verify precompile.</p>
-              </Card>
-              <Card className="grid content-start gap-2">
-                <Pill className="w-fit">Phase 3</Pill>
-                <p className="text-sm text-mist">Public testnet RPC, SDK, wallet, faucet and explorer API.</p>
-              </Card>
-            </div>
-            <CodeBlock language="bash" title="Run the reference test suite" code={REFERENCE_TESTS} status="works-today" />
-          </section>
-
-          <section id="full-node" className="grid scroll-mt-24 gap-5">
-            <SectionHeading eyebrow="Run a full node" title="Node software" intro="The node is in development. The commands below show the planned interface." />
-            <CodeBlock language="bash" title="Planned node commands" code={NODE_EXAMPLE} status="planned" />
-            <Link href="/docs/node-setup" className="inline-flex items-center gap-1 text-sm text-volt hover:underline">
-              Node setup guide <ArrowRight size={14} />
-            </Link>
-          </section>
-
-          <section id="rpc" className="grid scroll-mt-24 gap-5">
-            <SectionHeading eyebrow="Connect to RPC" title="Standard Ethereum JSON-RPC" intro="Pallas nodes serve the eth_, net_ and web3_ namespaces. Transactions expose publicKey and signature instead of v, r, s." />
-            <CodeBlock language="bash" title="Read the latest block" code={RPC_EXAMPLE} />
-          </section>
-
-          <section id="contracts" className="grid scroll-mt-24 gap-5">
-            <SectionHeading eyebrow="Deploy smart contracts" title="Compile as usual, sign with Pallas" />
-            <CodeBlock language="bash" title="Build and deploy" code={DEPLOY_EXAMPLE} />
-          </section>
-
-          <section id="solidity" className="grid scroll-mt-24 gap-5">
-            <SectionHeading
-              eyebrow="Solidity development"
-              title="Write contracts for a post-quantum chain"
-              intro={
-                <p>
-                  Prefer <code className="font-mono text-ion">msg.sender</code> checks to off-chain ECDSA signatures. Contracts that rely on{' '}
-                  <code className="font-mono text-ion">ecrecover</code> (permits, ECDSA multisigs) are not protected by Pallas's post-quantum
-                  transaction signatures.
-                </p>
-              }
-            />
-            <CodeBlock language="solidity" title="Guestbook.sol" code={SOLIDITY_EXAMPLE} />
-          </section>
-
-          <section id="sdk" className="grid scroll-mt-24 gap-5">
-            <SectionHeading eyebrow="TypeScript SDK" title="@pallas/sdk" intro="The SDK is planned for the public testnet. This is its intended shape." />
-            <CodeBlock language="typescript" title="Send a transfer" code={SDK_EXAMPLE} status="planned" />
-          </section>
-
-          <section id="signing" className="grid scroll-mt-24 gap-5">
-            <SectionHeading eyebrow="Transaction signing" title="Type 0x50 in three lines" />
-            <CodeBlock language="typescript" title="Sign and verify with ML-DSA-65" code={SIGNING_EXAMPLE} status="works-today" />
-            <Link href="/docs/transactions" className="inline-flex items-center gap-1 text-sm text-volt hover:underline">
-              Full transaction format <ArrowRight size={14} />
-            </Link>
-          </section>
-
-          <section id="playground" className="grid scroll-mt-24 gap-5">
-            <SectionHeading
-              eyebrow="Post-quantum authentication"
-              title="Signing playground"
-              intro="Generate a key, sign a type-0x50 transaction and try to break it. Everything runs in your browser. On load, the playground reproduces the published pqtx-v1 test vector to prove it runs the protocol's rules."
-            />
-            <PqPlayground />
-          </section>
-
-          <section id="api" className="grid scroll-mt-24 gap-5">
-            <SectionHeading eyebrow="API reference" title="Website API" intro="This site exposes read-only JSON endpoints backed by node RPC." />
-            <Card className="grid gap-3 font-mono text-sm">
-              <p>
-                <span className="text-ok">GET</span> <span className="text-starlight">/api/health</span>
-                <span className="block font-sans text-xs text-dusk">Service health and which networks are configured.</span>
-              </p>
-              <p>
-                <span className="text-ok">GET</span> <span className="text-starlight">/api/network/mainnet</span> ·{' '}
-                <span className="text-starlight">/api/network/testnet</span>
-                <span className="block font-sans text-xs text-dusk">Network snapshot: state, height, difficulty, recent blocks and transactions.</span>
-              </p>
-            </Card>
-            <Link href="/docs/rpc" className="inline-flex items-center gap-1 text-sm text-volt hover:underline">
-              Node RPC reference <ArrowRight size={14} />
-            </Link>
-          </section>
+          </dl>
+          <CodeBlock language="bash" title="Run the reference test suite" code={REFERENCE_TESTS} status="works-today" />
         </div>
-      </Container>
+      </Section>
+
+      <Section label="Run a full node" id="full-node">
+        <div className="grid gap-6">
+          <p className={intro}>The node is in development. The commands below show the planned interface.</p>
+          <CodeBlock language="bash" title="Planned node commands" code={NODE_EXAMPLE} status="planned" />
+          <Link href="/docs/node-setup" className={link}>
+            Node setup guide <ArrowRight size={14} />
+          </Link>
+        </div>
+      </Section>
+
+      <Section label="Connect to RPC" id="rpc">
+        <div className="grid gap-6">
+          <p className={intro}>
+            Pallas nodes serve the standard eth_, net_ and web3_ namespaces. Transactions expose publicKey and signature instead of v, r,
+            s.
+          </p>
+          <CodeBlock language="bash" title="Read the latest block" code={RPC_EXAMPLE} />
+        </div>
+      </Section>
+
+      <Section label="Deploy contracts" id="contracts">
+        <div className="grid gap-6">
+          <p className={intro}>Compile with standard tooling. Deploying needs a Pallas signer, because Foundry and Hardhat only produce ECDSA transactions.</p>
+          <CodeBlock language="bash" title="Build and deploy" code={DEPLOY_EXAMPLE} />
+        </div>
+      </Section>
+
+      <Section label="Solidity" id="solidity">
+        <div className="grid gap-6">
+          <p className={intro}>
+            Prefer <code className="font-mono text-sm text-starlight">msg.sender</code> checks to off-chain ECDSA signatures. Contracts
+            that rely on <code className="font-mono text-sm text-starlight">ecrecover</code> (permits, ECDSA multisigs) are not protected
+            by Pallas’s post-quantum transaction signatures.
+          </p>
+          <CodeBlock language="solidity" title="Guestbook.sol" code={SOLIDITY_EXAMPLE} />
+        </div>
+      </Section>
+
+      <Section label="TypeScript SDK" id="sdk">
+        <div className="grid gap-6">
+          <p className={intro}>@pallas/sdk is planned for the public testnet. This is its intended shape.</p>
+          <CodeBlock language="typescript" title="Send a transfer" code={SDK_EXAMPLE} status="planned" />
+        </div>
+      </Section>
+
+      <Section label="Transaction signing" id="signing">
+        <div className="grid gap-6">
+          <p className={intro}>A type-0x50 transaction is signed with ML-DSA-65 over its full encoding, with the context string PALLAS-TX-v1.</p>
+          <CodeBlock language="typescript" title="Sign and verify with ML-DSA-65" code={SIGNING_EXAMPLE} status="works-today" />
+          <Link href="/docs/transactions" className={link}>
+            Full transaction format <ArrowRight size={14} />
+          </Link>
+        </div>
+      </Section>
+
+      <Section label="Signing playground" id="playground">
+        <div className="grid gap-6">
+          <p className={intro}>
+            Generate a key, sign a type-0x50 transaction and try to break it. Everything runs in your browser. On load, the playground
+            reproduces the published pqtx-v1 test vector to show it runs the protocol’s rules.
+          </p>
+          <PqPlayground />
+        </div>
+      </Section>
+
+      <Section label="Website API" id="api">
+        <div className="grid gap-6">
+          <dl className="border-y border-rim/45">
+            {[
+              { k: 'GET /api/health', v: 'Service health and which networks are configured' },
+              { k: 'GET /api/network/mainnet', v: 'Network snapshot: state, height, difficulty, recent blocks and transactions' },
+              { k: 'GET /api/network/testnet', v: 'The same for the testnet' },
+            ].map((r) => (
+              <div key={r.k} className="grid gap-1 border-b border-rim/45 py-4 last:border-0 sm:grid-cols-[16rem_minmax(0,1fr)] sm:gap-6">
+                <dt className="font-mono text-sm text-starlight">{r.k}</dt>
+                <dd className="text-sm text-mist">{r.v}</dd>
+              </div>
+            ))}
+          </dl>
+          <Link href="/docs/rpc" className={link}>
+            Node RPC reference <ArrowRight size={14} />
+          </Link>
+        </div>
+      </Section>
     </>
   );
 }

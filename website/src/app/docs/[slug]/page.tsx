@@ -38,14 +38,14 @@ export default async function DocPage({ params }: Props) {
   return (
     <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_13rem]">
       <article className="grid min-w-0 gap-6">
-        <div className="flex flex-wrap items-center gap-3 text-xs text-dusk">
-          <span className="uppercase tracking-[0.14em]">{doc.group}</span>
+        <div className="flex flex-wrap items-center gap-4 text-sm text-dusk">
+          <span>{doc.group}</span>
           <Pill tone={status.tone}>{status.label}</Pill>
         </div>
         <div className="prose-pallas" dangerouslySetInnerHTML={{ __html: doc.html }} />
-        <nav aria-label="Pagination" className="mt-6 grid gap-3 border-t border-rim pt-6 sm:grid-cols-2">
+        <nav aria-label="Pagination" className="mt-10 grid gap-6 sm:grid-cols-2">
           {prev ? (
-            <Link href={`/docs/${prev.slug}`} className="grid gap-1 rounded-[3px] border border-rim p-4 hover:border-aether/60">
+            <Link href={`/docs/${prev.slug}`} className="grid gap-1 border-t border-rim/45 pt-4 hover:text-marble">
               <span className="flex items-center gap-1 text-xs text-dusk">
                 <ArrowLeft size={12} /> Previous
               </span>
@@ -55,7 +55,7 @@ export default async function DocPage({ params }: Props) {
             <span />
           )}
           {next && (
-            <Link href={`/docs/${next.slug}`} className="grid gap-1 rounded-[3px] border border-rim p-4 text-right hover:border-aether/60">
+            <Link href={`/docs/${next.slug}`} className="grid gap-1 border-t border-rim/45 pt-4 text-right hover:text-marble">
               <span className="flex items-center justify-end gap-1 text-xs text-dusk">
                 Next <ArrowRight size={12} />
               </span>
@@ -67,7 +67,7 @@ export default async function DocPage({ params }: Props) {
       {doc.headings.length > 1 && (
         <nav aria-label="On this page" className="hidden xl:block">
           <div className="sticky top-24 grid gap-2">
-            <h2 className="text-[0.7rem] font-medium uppercase tracking-[0.16em] text-dusk">On this page</h2>
+            <h2 className="text-xs text-dusk">On this page</h2>
             <ul className="grid gap-1.5 text-sm">
               {doc.headings.map((h) => (
                 <li key={h.id} className={h.depth === 3 ? 'pl-3' : ''}>

@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
-import { Boxes, Coins, FileCode2, Hash, Pickaxe, Wallet } from 'lucide-react';
 import { BlocksTable, NetworkNotice, NetworkTabs, TxTable } from '@/components/network';
 import { SearchBox } from '@/components/SearchBox';
-import { Card, Container, KeyValueList, PageHeader, SectionHeading } from '@/components/ui';
+import { KeyValueList, PageHeader, Section } from '@/components/ui';
 import { networkConfig } from '@/lib/config';
 import { cumulativeIssuance } from '@/lib/emission';
 import { formatAet, formatInt } from '@/lib/format';
@@ -16,12 +15,12 @@ export const metadata: Metadata = {
 };
 
 const CAPABILITIES = [
-  { icon: Boxes, label: 'Blocks', body: 'Header, miner, difficulty, gas and base fee.' },
-  { icon: Hash, label: 'Transactions', body: 'Status, fees, and ML-DSA-65 key and signature sizes.' },
-  { icon: Wallet, label: 'Accounts', body: 'Balance, nonce, and whether the address holds code.' },
-  { icon: Pickaxe, label: 'Miners', body: 'Coinbase address and rewards per block.' },
-  { icon: FileCode2, label: 'Contracts', body: 'Bytecode presence today; source verification with the indexer.' },
-  { icon: Coins, label: 'Supply', body: 'Scheduled issuance at the current height.' },
+  { label: 'Blocks', body: 'Header, miner, difficulty, gas and base fee' },
+  { label: 'Transactions', body: 'Status, fees, and ML-DSA-65 key and signature sizes' },
+  { label: 'Accounts', body: 'Balance, nonce, and whether the address holds code' },
+  { label: 'Miners', body: 'Coinbase address and the reward of each block' },
+  { label: 'Contracts', body: 'Bytecode today; source verification once the indexer runs' },
+  { label: 'Supply', body: 'Scheduled issuance at the current height' },
 ];
 
 export default async function ExplorerPage({ searchParams }: { searchParams: SearchParams }) {
@@ -38,61 +37,46 @@ export default async function ExplorerPage({ searchParams }: { searchParams: Sea
         </div>
       </PageHeader>
 
-      <Container className="grid gap-14 py-14">
-        {snapshot.state === 'live' ? (
-          <>
-            <section className="grid gap-5 lg:grid-cols-2">
-              <Card>
-                <h2 className="mb-2 text-sm font-medium uppercase tracking-[0.12em] text-dusk">Supply at current height</h2>
-                <KeyValueList
-                  rows={[
-                    { label: 'Height', value: formatInt(snapshot.blockNumber) },
-                    {
-                      label: 'Scheduled issuance',
-                      value: `${formatAet(cumulativeIssuance(BigInt(snapshot.blockNumber)), 4)} ${config.symbol}`,
-                      hint: 'Computed from the reward schedule. Burned fees are subtracted once the indexer is available.',
-                    },
-                  ]}
-                />
-              </Card>
-              <Card>
-                <h2 className="mb-2 text-sm font-medium uppercase tracking-[0.12em] text-dusk">Activity</h2>
-                <KeyValueList
-                  rows={[
-                    { label: 'Transactions in last 12 blocks', value: snapshot.latestBlocks.reduce((n, b) => n + b.txCount, 0) },
-                    { label: 'Total transactions', value: snapshot.totalTransactions !== null ? formatInt(snapshot.totalTransactions) : 'Requires indexer' },
-                  ]}
-                />
-              </Card>
-            </section>
-            <section className="grid gap-5">
-              <SectionHeading title="Latest blocks" />
-              <BlocksTable blocks={snapshot.latestBlocks} net={net} />
-            </section>
-            <section className="grid gap-5">
-              <SectionHeading title="Latest transactions" />
-              <TxTable txs={snapshot.latestTransactions} net={net} symbol={config.symbol} />
-            </section>
-          </>
-        ) : (
+      {snapshot.state === 'live' ? (
+        <>
+          <Section label="Supply" id="supply">
+            <KeyValueList
+              framed
+              rows={[
+                { label: 'Height', value: formatInt(snapshot.blockNumber) },
+                {
+                  label: 'Scheduled issuance',
+                  value: `${formatAet(cumulativeIssuance(BigInt(snapshot.blockNumber)), 4)} ${config.symbol}`,
+                  hint: 'From the reward schedule. Burned fees are subtracted once the indexer runs.',
+                },
+                { label: 'Transactions, last 12 blocks', value: snapshot.latestBlocks.reduce((n, b) => n + b.txCount, 0) },
+                { label: 'Total transactions', value: snapshot.totalTransactions !== null ? formatInt(snapshot.totalTransactions) : 'Needs the indexer' },
+              ]}
+            />
+          </Section>
+          <Section label="Latest blocks" id="blocks">
+            <BlocksTable blocks={snapshot.latestBlocks} net={net} />
+          </Section>
+          <Section label="Latest transactions" id="txs">
+            <TxTable txs={snapshot.latestTransactions} net={net} symbol={config.symbol} />
+          </Section>
+        </>
+      ) : (
+        <Section label="Status" id="status">
           <NetworkNotice snapshot={snapshot} />
-        )}
+        </Section>
+      )}
 
-        <section className="grid gap-6">
-          <SectionHeading eyebrow="Capabilities" title="What the explorer reads" />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {CAPABILITIES.map(({ icon: Icon, label, body }) => (
-              <div key={label} className="flex gap-3 rounded-none border border-rim bg-deep/60 p-4">
-                <Icon size={18} className="mt-0.5 shrink-0 text-volt" />
-                <div className="grid gap-1">
-                  <h3 className="text-sm font-medium text-starlight">{label}</h3>
-                  <p className="text-sm text-mist">{body}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      </Container>
+      <Section label="What the explorer reads" id="capabilities">
+        <dl className="border-y border-rim/45">
+          {CAPABILITIES.map((c) => (
+            <div key={c.label} className="grid gap-1 border-b border-rim/45 py-4 last:border-0 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
+              <dt className="text-starlight">{c.label}</dt>
+              <dd className="text-sm text-mist">{c.body}</dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
     </>
   );
 }

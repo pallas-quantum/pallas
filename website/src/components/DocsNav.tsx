@@ -27,7 +27,7 @@ export function DocsNav({ groups }: { groups: Group[] }) {
       <div id="docs-nav-list" className={`${open ? 'grid' : 'hidden'} mt-3 gap-5 lg:mt-0 lg:grid`}>
         {groups.map((g) => (
           <div key={g.group} className="grid gap-1">
-            <h2 className="px-3 text-[0.7rem] font-medium uppercase tracking-[0.16em] text-dusk">{g.group}</h2>
+            <h2 className="px-3 text-xs text-dusk">{g.group}</h2>
             <ul className="grid">
               {g.items.map((item) => (
                 <li key={item.slug}>
@@ -35,7 +35,7 @@ export function DocsNav({ groups }: { groups: Group[] }) {
                     href={`/docs/${item.slug}`}
                     onClick={() => setOpen(false)}
                     aria-current={pathname === `/docs/${item.slug}` ? 'page' : undefined}
-                    className="block rounded-[3px] border-l-2 border-transparent px-3 py-1.5 text-sm text-mist hover:text-starlight aria-[current=page]:border-aether aria-[current=page]:bg-shelf/60 aria-[current=page]:text-starlight"
+                    className="block border-l border-transparent px-3 py-1.5 text-sm text-mist hover:text-starlight aria-[current=page]:border-aether aria-[current=page]:text-marble"
                   >
                     {item.title}
                   </Link>

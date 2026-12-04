@@ -45,6 +45,9 @@ const slugify = (text: string) =>
     .trim()
     .replace(/\s+/g, '-');
 
+const decodeEntities = (s: string) =>
+  s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
 const plainText = (markdown: string) =>
   markdown
     .replace(/```[\s\S]*?```/g, ' ')
@@ -65,7 +68,7 @@ export async function loadDoc(slug: string): Promise<DocPage | null> {
       heading({ tokens, depth }) {
         const text = this.parser.parseInline(tokens);
         const id = slugify(text);
-        if (depth === 2 || depth === 3) headings.push({ id, text: text.replace(/<[^>]+>/g, ''), depth });
+        if (depth === 2 || depth === 3) headings.push({ id, text: decodeEntities(text.replace(/<[^>]+>/g, '')), depth });
         return `<h${depth} id="${id}">${text}</h${depth}>\n`;
       },
       link({ href, tokens }) {

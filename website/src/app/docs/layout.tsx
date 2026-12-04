@@ -12,12 +12,12 @@ export default async function DocsLayout({ children }: { children: React.ReactNo
   }));
 
   return (
-    <Container className="grid gap-10 py-10 lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside className="grid content-start gap-5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pb-8">
+    <Container className="grid gap-10 py-12 lg:grid-cols-12 lg:py-16">
+      <aside className="grid content-start gap-5 lg:sticky lg:top-24 lg:col-span-3 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pb-8 lg:pr-6">
         <DocSearch index={index} />
         <DocsNav groups={groups} />
       </aside>
-      <div className="min-w-0">{children}</div>
+      <div className="min-w-0 lg:col-span-9">{children}</div>
     </Container>
   );
 }

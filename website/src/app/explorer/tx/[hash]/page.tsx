@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ExplorerState } from '@/components/ExplorerState';
-import { Card, Container, KeyValueList, PageHeader, Pill } from '@/components/ui';
+import { KeyValueList, PageHeader, Pill, Section } from '@/components/ui';
 import { networkConfig } from '@/lib/config';
 import { getTransaction } from '@/lib/explorer';
 import { formatAet, formatInt, shortHash } from '@/lib/format';
@@ -23,12 +23,13 @@ export default async function TxPage({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader eyebrow={`Explorer · ${config.name}`} title="Transaction" />
-      <Container className="grid gap-8 py-12">
+      <Section label="Details" id="details">
+        <div className="grid gap-10">
         {result.status !== 'ok' ? (
           <ExplorerState result={result} net={net} what="transaction" />
         ) : (
-          <Card>
-            <KeyValueList
+          <KeyValueList
+                framed
               rows={[
                 { label: 'Hash', value: result.data.hash },
                 {
@@ -47,7 +48,7 @@ export default async function TxPage({ params, searchParams }: Props) {
                   label: 'Block',
                   value:
                     result.data.blockNumber !== null ? (
-                      <Link href={`/explorer/block/${result.data.blockNumber}?net=${net}`} className="text-volt hover:underline">
+                      <Link href={`/explorer/block/${result.data.blockNumber}?net=${net}`} className="text-aether hover:text-marble">
                         {formatInt(result.data.blockNumber)}
                       </Link>
                     ) : (
@@ -57,7 +58,7 @@ export default async function TxPage({ params, searchParams }: Props) {
                 {
                   label: 'From',
                   value: (
-                    <Link href={`/explorer/address/${result.data.from}?net=${net}`} className="text-volt hover:underline">
+                    <Link href={`/explorer/address/${result.data.from}?net=${net}`} className="text-aether hover:text-marble">
                       {result.data.from}
                     </Link>
                   ),
@@ -65,7 +66,7 @@ export default async function TxPage({ params, searchParams }: Props) {
                 {
                   label: 'To',
                   value: result.data.to ? (
-                    <Link href={`/explorer/address/${result.data.to}?net=${net}`} className="text-volt hover:underline">
+                    <Link href={`/explorer/address/${result.data.to}?net=${net}`} className="text-aether hover:text-marble">
                       {result.data.to}
                     </Link>
                   ) : (
@@ -95,9 +96,9 @@ export default async function TxPage({ params, searchParams }: Props) {
                 { label: 'Input data', value: result.data.input === '0x' ? '(none)' : `${formatInt((result.data.input.length - 2) / 2)} bytes` },
               ]}
             />
-          </Card>
         )}
-      </Container>
+        </div>
+      </Section>
     </>
   );
 }

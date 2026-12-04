@@ -111,8 +111,8 @@ export type PillTone = keyof typeof PILL_DOT;
 
 export function Pill({ tone = 'neutral', children, className = '' }: { tone?: PillTone; children: ReactNode; className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-2 whitespace-nowrap text-xs text-mist ${className}`}>
-      <span className={`h-1.5 w-1.5 ${PILL_DOT[tone]}`} aria-hidden="true" />
+    <span className={`inline-flex max-w-full items-baseline gap-2 text-xs text-mist ${className}`}>
+      <span className={`h-1.5 w-1.5 shrink-0 -translate-y-px ${PILL_DOT[tone]}`} aria-hidden="true" />
       {children}
     </span>
   );
@@ -129,11 +129,11 @@ export function ProposedTag() {
   return <Pill tone="aether">Proposed</Pill>;
 }
 
-export function KeyValueList({ rows, className = '' }: { rows: { label: ReactNode; value: ReactNode; hint?: ReactNode }[]; className?: string }) {
+export function KeyValueList({ rows, className = '', framed = false }: { rows: { label: ReactNode; value: ReactNode; hint?: ReactNode }[]; className?: string; framed?: boolean }) {
   return (
-    <dl className={`grid gap-0 text-sm ${className}`}>
+    <dl className={`grid gap-0 text-sm ${framed ? `border-y ${RULE}` : ''} ${className}`}>
       {rows.map((row, i) => (
-        <div key={i} className={`grid gap-1 border-b ${RULE} py-3 last:border-0 sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)] sm:gap-5`}>
+        <div key={i} className={`grid gap-1 border-b ${RULE} py-3 last:border-0 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)] sm:gap-6`}>
           <dt className="text-dusk">{row.label}</dt>
           <dd className="min-w-0 break-words font-mono text-[0.85rem] text-starlight tabular-nums">
             {row.value}
@@ -152,6 +152,20 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
       <span className="truncate font-mono text-xl text-starlight tabular-nums sm:text-2xl">{value}</span>
       {hint && <span className="text-xs text-dusk">{hint}</span>}
     </div>
+  );
+}
+
+export function StatGrid({ items }: { items: { label: string; value: ReactNode; hint?: ReactNode }[] }) {
+  return (
+    <dl className={`grid grid-cols-2 gap-px border-y ${RULE} bg-rim/45 sm:grid-cols-3`}>
+      {items.map((item, i) => (
+        <div key={item.label} className={`grid min-w-0 content-start gap-1 bg-void py-5 pr-4 ${i % 2 ? 'pl-4' : 'pl-0'} ${i % 3 ? 'sm:pl-6' : 'sm:pl-0'}`}>
+          <dt className="text-xs text-dusk">{item.label}</dt>
+          <dd className="truncate font-mono text-xl text-marble tabular-nums">{item.value}</dd>
+          {item.hint && <dd className="text-xs text-dusk">{item.hint}</dd>}
+        </div>
+      ))}
+    </dl>
   );
 }
 
