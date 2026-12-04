@@ -279,16 +279,16 @@ export default async function HomePage() {
         )}
       </Section>
 
-      <Section label="Documentation" id="docs">
-        <div className="grid gap-8">
-          <p className={`${lead} max-w-2xl`}>
-            The specification records every parameter, decision and open question, with the alternatives that were rejected.
-          </p>
-          <LinkButton href="/docs" className="w-fit">
-            Open the documentation <ArrowRight size={16} />
-          </LinkButton>
-        </div>
-      </Section>
+      <ImageBanner
+        id="docs"
+        image="hero-shattered"
+        focus="object-[58%_35%]"
+        side="left"
+        eyebrow="DOCUMENTATION"
+        title="Read the specification first."
+        body="Every parameter, decision and open question is documented, with the alternatives that were rejected."
+        link={{ href: '/docs', label: 'Open the documentation' }}
+      />
     </>
   );
 }

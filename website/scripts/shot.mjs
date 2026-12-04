@@ -62,16 +62,25 @@ for (const url of urls) {
   events.length = 0;
   await send('Page.navigate', { url });
   for (let i = 0; i < 100 && !events.includes('Page.loadEventFired'); i++) await sleep(100);
+  await sleep(1000);
+  // Scroll through the page like a visitor so lazy-loaded images load.
+  await send('Runtime.evaluate', {
+    expression: `(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 600) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 120)); } window.scrollTo(0, 0); })()`,
+    awaitPromise: true,
+  });
   await sleep(1500);
   const { result } = await send('Runtime.evaluate', {
     expression: 'JSON.stringify({h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth})',
     returnByValue: true,
   });
   const { h, w } = JSON.parse(result.result.value);
+  // Grow the viewport to the full page so every lazy image is in view and loads.
+  await send('Emulation.setDeviceMetricsOverride', { width, height: Math.min(h, 12000), deviceScaleFactor: 1, mobile });
+  await sleep(2500);
   const shot = await send('Page.captureScreenshot', {
     format: 'png',
     captureBeyondViewport: true,
-    clip: { x: 0, y: 0, width, height: Math.min(h, 6000), scale: 1 },
+    clip: { x: 0, y: 0, width, height: Math.min(h, 12000), scale: 1 },
   });
   const name = (new URL(url).pathname.replace(/\//g, '_') || '_') + `-${width}.png`;
   writeFileSync(path.join(outDir, name), Buffer.from(shot.result.data, 'base64'));
