@@ -52,6 +52,7 @@ export default function TokenomicsPage() {
               <th className={th}>Era</th>
               <th className={th}>Blocks</th>
               <th className={`${th} text-right`}>Reward per block</th>
+              <th className={`${th} text-right`}>Cumulative issuance</th>
               <th className={`${th} text-right`}>Ends about</th>
             </tr>
           </thead>
@@ -63,6 +64,7 @@ export default function TokenomicsPage() {
                   {formatInt(e.firstBlock)} – {formatInt(e.lastBlock)}
                 </td>
                 <td className={`${td} text-right font-mono`}>{formatAet(e.rewardWei, 8)} PAL</td>
+                <td className={`${td} text-right font-mono`}>{formatAet(e.cumulativeWei, 0)} PAL</td>
                 <td className={`${td} text-right font-mono`}>year {e.endsAfterYears.toFixed(0)}</td>
               </tr>
             ))}

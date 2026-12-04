@@ -32,10 +32,11 @@ export const ROADMAP: Phase[] = [
   {
     id: 'P2',
     title: 'Local Development Network',
-    status: 'planned',
+    status: 'in-progress',
     summary: 'A node implementing the specs, running as a multi-node local network.',
     items: [
-      { label: 'Node fork with type-0x50 validation, ASERT and reward rules', status: 'planned' },
+      { label: 'Node fork with type-0x50 validation, ASERT and reward rules', status: 'completed' },
+      { label: 'Single-node devnet mining type-0x50 transfers', status: 'completed' },
       { label: 'KeyRegistry predeploy and ML-DSA verify precompile', status: 'planned' },
       { label: 'Three or more local nodes mining and syncing', status: 'planned' },
     ],

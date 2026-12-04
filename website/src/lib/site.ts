@@ -8,7 +8,7 @@ export const SITE = {
   url: process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'http://localhost:3000',
   githubUrl: process.env.NEXT_PUBLIC_GITHUB_URL?.trim() || null,
   contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || null,
-  phase: 'Phase 1 · Protocol research',
+  phase: 'Phases 1–2 · Protocol research and a local devnet',
 } as const;
 
 export type NavItem = { href: string; label: string };

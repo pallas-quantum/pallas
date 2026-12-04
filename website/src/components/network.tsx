@@ -36,7 +36,7 @@ export function NetworkNotice({ snapshot }: { snapshot: Exclude<NetworkSnapshot,
         <p className="max-w-2xl text-sm leading-relaxed text-mist">
           {isMainnet
             ? 'Mainnet launches only after the public testnet, independent security review and a parameter freeze. Until then there are no blocks, balances or statistics to show.'
-            : 'The public testnet opens in Phase 3. A node implementing the protocol is being built in Phase 2. Statistics appear here once a testnet node is reachable.'}
+            : 'The public testnet opens in Phase 3. A node implementing the protocol runs on a local devnet (Phase 2). Statistics appear here once a testnet node is reachable.'}
         </p>
         <p className="text-sm text-dusk">
           Planned chain ID <span className="font-mono text-mist">{network.chainId}</span> ·{' '}

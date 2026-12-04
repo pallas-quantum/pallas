@@ -77,7 +77,7 @@ export default async function HomePage() {
   const [mainnet, testnet] = await Promise.all([getNetworkSnapshot('mainnet'), getNetworkSnapshot('testnet')]);
   const live = [testnet, mainnet].find((s) => s.state === 'live');
   const done = ROADMAP.filter((p) => p.status === 'completed').length;
-  const current = ROADMAP.find((p) => p.status === 'in-progress');
+  const current = ROADMAP.filter((p) => p.status === 'in-progress');
 
   return (
     <>
@@ -101,7 +101,7 @@ export default async function HomePage() {
           <div className="absolute inset-0 -z-10 hidden bg-[linear-gradient(180deg,rgba(4,6,12,0.45)_0%,transparent_20%,transparent_72%,#04060c_100%)] md:block" />
           <div className="grid min-h-[560px] px-5 md:min-h-[680px] md:grid-cols-12 md:gap-10 md:px-10 xl:px-16">
             <div className="grid content-center gap-8 pb-14 pt-20 md:col-span-7 md:py-24 lg:col-span-6">
-              <Pill tone="aether">Phase 1, protocol research. No network is live yet.</Pill>
+              <Pill tone="aether">Research and a local devnet. No public network yet.</Pill>
               <h1 className="font-display text-[3rem] font-medium leading-[1] text-marble sm:text-7xl lg:text-[5.4rem]">
                 The next era of blockchain security
               </h1>
@@ -153,9 +153,12 @@ export default async function HomePage() {
 
       <Section label="Gallery" id="gallery">
         <p className={`${lead} mb-12 max-w-2xl`}>The world of Pallas, in six panels.</p>
-        <div className="grid gap-x-8 gap-y-12 sm:grid-cols-2 xl:grid-cols-3">
+        {/* Phones swipe through the panels; wider screens show a grid. */}
+        <div className="-mx-5 flex snap-x snap-mandatory gap-6 overflow-x-auto px-5 py-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-x-8 sm:gap-y-12 sm:overflow-visible sm:px-0 xl:grid-cols-3">
           {GALLERY.map((g) => (
-            <FramedImage key={g.image} image={g.image} focus={g.focus} caption={g.caption} />
+            <div key={g.image} className="w-[78%] shrink-0 snap-center sm:w-auto">
+              <FramedImage image={g.image} focus={g.focus} caption={g.caption} />
+            </div>
           ))}
         </div>
       </Section>
@@ -236,7 +239,7 @@ export default async function HomePage() {
         }
       >
         <p className={`${lead} mb-10 max-w-2xl`}>
-          {current ? `${current.title} is in progress.` : 'Development has not started.'}{' '}
+          {current.length > 0 ? `${current.map((p) => p.title).join(' and ')} ${current.length > 1 ? 'are' : 'is'} in progress.` : 'Development has not started.'}{' '}
           {done > 0 ? `${done} of ${ROADMAP.length} phases are complete.` : `None of the ${ROADMAP.length} phases is complete yet.`}
         </p>
         <ol className="border-b border-rim/45">

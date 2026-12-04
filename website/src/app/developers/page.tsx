@@ -79,7 +79,7 @@ export default function DevelopersPage() {
           <dl className="border-y border-rim/45">
             {[
               { tone: 'ok' as const, k: 'Available', v: 'Protocol specs, the reference transaction codec and its test vectors' },
-              { tone: 'aether' as const, k: 'Phase 2', v: 'Node, local devnet, KeyRegistry and the ML-DSA verify precompile' },
+              { tone: 'aether' as const, k: 'Phase 2', v: 'Node on a local devnet (ASERT, rewards, type 0x50); next the KeyRegistry, the ML-DSA verify precompile and a release' },
               { tone: 'neutral' as const, k: 'Phase 3', v: 'Public testnet RPC, SDK, wallet, faucet and explorer API' },
             ].map((r) => (
               <div key={r.k} className="grid gap-1 border-b border-rim/45 py-4 last:border-0 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">

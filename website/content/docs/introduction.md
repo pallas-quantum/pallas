@@ -14,7 +14,7 @@ Pallas is an independent Layer 1 blockchain with three defining properties:
 
 ## Project status
 
-Pallas is in **Phase 1: protocol research**. The specifications, a reference implementation of the transaction format and the economic and difficulty models exist. No node, testnet or mainnet is running, and the PAL coin does not exist yet. See the [roadmap](/roadmap).
+Pallas is in **Phase 1: protocol research** and **Phase 2: local development network**. The specifications, a reference implementation of the transaction format and the economic and difficulty models exist. A node implementing ASERT difficulty, the reward schedule and type-0x50 transactions mines on a private local devnet. No public testnet or mainnet is running, and the PAL coin does not exist yet. See the [roadmap](/roadmap).
 
 ## What "post-quantum" means here
 

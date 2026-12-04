@@ -65,7 +65,7 @@ export function SiteFooter() {
         ))}
       </div>
       <div className="grid gap-2 border-t border-rim/45 px-5 py-5 text-xs text-dusk/80 md:grid-cols-12 md:gap-10 md:px-10 xl:px-16">
-        <p className="md:col-span-6">{SITE.phase}. No network is live yet, and nothing has been audited.</p>
+        <p className="md:col-span-6">{SITE.phase}. No public network is live yet, and nothing has been audited.</p>
         <p className="md:col-span-6 md:text-right">Post-quantum signatures, not a claim of quantum-proof security.</p>
       </div>
     </footer>

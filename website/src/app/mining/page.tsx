@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { NetworkStatusPill } from '@/components/network';
-import { KeyValueList, PageHeader, Pill, ProposedTag, Section, TableWrap, td, th } from '@/components/ui';
-import { eraTable } from '@/lib/emission';
-import { formatAet, formatHashrate, formatInt } from '@/lib/format';
+import { KeyValueList, PageHeader, Pill, ProposedTag, Section } from '@/components/ui';
+import { formatHashrate } from '@/lib/format';
 import { getNetworkSnapshot } from '@/lib/network';
 import { MINING_SOFTWARE } from '@/lib/releases';
 
@@ -16,7 +16,6 @@ const lead = 'font-display text-[1.75rem] leading-[1.2] text-marble sm:text-[2.1
 
 export default async function MiningPage() {
   const [mainnet, testnet] = await Promise.all([getNetworkSnapshot('mainnet'), getNetworkSnapshot('testnet')]);
-  const eras = eraTable(6);
 
   return (
     <>
@@ -71,33 +70,13 @@ export default async function MiningPage() {
       </Section>
 
       <Section label="Halving schedule" id="halving">
-        <p className="mb-8 max-w-2xl text-mist">
-          The reward halves every 8,409,600 blocks through an integer right shift and reaches zero after 60 eras. The first six eras:
+        <p className="max-w-2xl text-mist">
+          The reward starts at 1 PAL and halves every 8,409,600 blocks, about four years, through an integer right shift. It
+          reaches zero after 60 eras.{' '}
+          <Link href="/tokenomics#halving" className="text-aether hover:text-marble">
+            Full halving timeline
+          </Link>
         </p>
-        <TableWrap>
-          <thead>
-            <tr>
-              <th className={th}>Era</th>
-              <th className={th}>Blocks</th>
-              <th className={`${th} text-right`}>Reward per block</th>
-              <th className={`${th} text-right`}>Cumulative issuance</th>
-              <th className={`${th} text-right`}>Ends about</th>
-            </tr>
-          </thead>
-          <tbody>
-            {eras.map((e) => (
-              <tr key={e.era}>
-                <td className={`${td} font-mono`}>{e.era}</td>
-                <td className={`${td} font-mono`}>
-                  {formatInt(e.firstBlock)} – {formatInt(e.lastBlock)}
-                </td>
-                <td className={`${td} text-right font-mono`}>{formatAet(e.rewardWei, 6)} PAL</td>
-                <td className={`${td} text-right font-mono`}>{formatAet(e.cumulativeWei, 0)} PAL</td>
-                <td className={`${td} text-right font-mono`}>year {e.endsAfterYears.toFixed(0)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </TableWrap>
       </Section>
 
       <Section label="Difficulty" id="difficulty">

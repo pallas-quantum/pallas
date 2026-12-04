@@ -31,8 +31,8 @@ export default function AboutPage() {
         <div className="grid max-w-2xl gap-5 text-mist">
           <p className={lead}>Pallas is a Proof-of-Work, EVM-compatible blockchain with its own genesis, coin, nodes and network.</p>
           <p>
-            Its transactions are signed with ML-DSA-65 (NIST FIPS 204) instead of elliptic-curve signatures. The project is in its
-            protocol research phase.
+            Its transactions are signed with ML-DSA-65 (NIST FIPS 204) instead of elliptic-curve signatures. The project is in protocol
+            research, with a node running on a local devnet.
           </p>
         </div>
       </Section>
