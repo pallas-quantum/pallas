@@ -236,6 +236,17 @@ export default async function HomePage() {
         </ul>
       </Section>
 
+      <ImageBanner
+        id="principles"
+        image="hero-altar"
+        focus="object-[50%_45%]"
+        side="left"
+        eyebrow="PRINCIPLES"
+        title="No premine. No admin keys."
+        body="Pallas has no team allocation, treasury or mint function. The protocol changes only through documented upgrades that node operators choose to run."
+        link={{ href: '/about#principles', label: 'Read the principles' }}
+      />
+
       <Section
         label="Roadmap"
         id="roadmap"
