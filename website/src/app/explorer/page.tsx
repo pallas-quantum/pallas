@@ -82,7 +82,7 @@ export default async function ExplorerPage({ searchParams }: { searchParams: Sea
           <SectionHeading eyebrow="Capabilities" title="What the explorer reads" />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {CAPABILITIES.map(({ icon: Icon, label, body }) => (
-              <div key={label} className="flex gap-3 rounded-xl border border-rim bg-deep/60 p-4">
+              <div key={label} className="flex gap-3 rounded-none border border-rim bg-deep/60 p-4">
                 <Icon size={18} className="mt-0.5 shrink-0 text-volt" />
                 <div className="grid gap-1">
                   <h3 className="text-sm font-medium text-starlight">{label}</h3>

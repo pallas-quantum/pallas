@@ -76,7 +76,7 @@ export function PqPlayground() {
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <div className="grid content-start gap-5 rounded-xl border border-rim bg-deep/70 p-5">
+      <div className="grid content-start gap-5 rounded-none border border-rim bg-deep/70 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 font-medium text-starlight">
             <KeyRound size={18} className="text-aether" /> Key and transaction
@@ -115,7 +115,7 @@ export function PqPlayground() {
               setSigned(null);
               setLog([]);
             }}
-            className="rounded-lg border border-rim-strong bg-abyss px-3 py-2 font-mono text-sm text-starlight"
+            className="rounded-[3px] border border-rim-strong bg-abyss px-3 py-2 font-mono text-sm text-starlight"
           >
             {CHAINS.map((c) => (
               <option key={c.label} value={c.id.toString()}>
@@ -126,16 +126,16 @@ export function PqPlayground() {
         </label>
         <p className="text-xs text-dusk">Transfer of 1.5 tPAL to 0x…0a0e01, nonce 0. Nothing is broadcast.</p>
         <div className="flex flex-wrap gap-2">
-          <button onClick={sign} disabled={!keys} className="rounded-lg bg-gradient-to-r from-aether-deep to-volt px-4 py-2 text-sm font-medium text-white hover:brightness-110 active:scale-[0.97] disabled:opacity-40">
+          <button onClick={sign} disabled={!keys} className="rounded-[3px] bg-marble px-4 py-2 text-sm font-medium text-void hover:bg-white active:scale-[0.97] disabled:opacity-40">
             Sign transaction
           </button>
-          <button onClick={newKey} className="rounded-lg border border-rim-strong px-4 py-2 text-sm text-starlight hover:border-aether active:scale-[0.97]">
+          <button onClick={newKey} className="rounded-[3px] border border-rim-strong px-4 py-2 text-sm text-starlight hover:border-aether active:scale-[0.97]">
             New key
           </button>
         </div>
       </div>
 
-      <div className="grid min-w-0 content-start gap-4 rounded-xl border border-rim bg-deep/70 p-5">
+      <div className="grid min-w-0 content-start gap-4 rounded-none border border-rim bg-deep/70 p-5">
         <h3 className="font-medium text-starlight">Signed transaction</h3>
         {tx && encoded ? (
           <>
@@ -163,7 +163,7 @@ export function PqPlayground() {
                 <button
                   key={label as string}
                   onClick={() => attempt(label as string, run as () => void)}
-                  className="rounded-md border border-rim-strong px-3 py-1.5 text-xs text-starlight hover:border-aether active:scale-[0.97]"
+                  className="rounded-[3px] border border-rim-strong px-3 py-1.5 text-xs text-starlight hover:border-aether active:scale-[0.97]"
                 >
                   {label as string}
                 </button>
@@ -171,7 +171,7 @@ export function PqPlayground() {
             </div>
             <ul className="grid gap-2" aria-live="polite">
               {log.map((entry) => (
-                <li key={entry.id} className="flex items-start gap-2 rounded-lg bg-abyss px-3 py-2 text-xs">
+                <li key={entry.id} className="flex items-start gap-2 rounded-[3px] bg-abyss px-3 py-2 text-xs">
                   {entry.ok ? <ShieldCheck size={15} className="mt-px shrink-0 text-ok" /> : <ShieldAlert size={15} className="mt-px shrink-0 text-fault" />}
                   <span className="min-w-0">
                     <span className="text-starlight">{entry.label}</span>

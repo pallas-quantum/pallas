@@ -19,7 +19,7 @@ export function DocsNav({ groups }: { groups: Group[] }) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls="docs-nav-list"
-        className="flex w-full items-center justify-between rounded-lg border border-rim px-3 py-2 text-sm text-starlight lg:hidden"
+        className="flex w-full items-center justify-between rounded-[3px] border border-rim px-3 py-2 text-sm text-starlight lg:hidden"
       >
         {current?.title ?? 'Browse documentation'}
         <ChevronDown size={16} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -35,7 +35,7 @@ export function DocsNav({ groups }: { groups: Group[] }) {
                     href={`/docs/${item.slug}`}
                     onClick={() => setOpen(false)}
                     aria-current={pathname === `/docs/${item.slug}` ? 'page' : undefined}
-                    className="block rounded-md border-l-2 border-transparent px-3 py-1.5 text-sm text-mist hover:text-starlight aria-[current=page]:border-aether aria-[current=page]:bg-shelf/60 aria-[current=page]:text-starlight"
+                    className="block rounded-[3px] border-l-2 border-transparent px-3 py-1.5 text-sm text-mist hover:text-starlight aria-[current=page]:border-aether aria-[current=page]:bg-shelf/60 aria-[current=page]:text-starlight"
                   >
                     {item.title}
                   </Link>

@@ -16,7 +16,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
         Something went wrong while rendering it. Try again; if it keeps failing, the reference below helps identify the problem.
       </p>
       {error.digest && <p className="font-mono text-xs text-dusk">Reference: {error.digest}</p>}
-      <button onClick={reset} className="rounded-lg bg-gradient-to-r from-aether-deep to-volt px-5 py-2.5 text-sm font-medium text-white hover:brightness-110">
+      <button onClick={reset} className="rounded-[3px] bg-marble px-5 py-2.5 text-sm font-medium text-void hover:bg-white">
         Try again
       </button>
     </Container>

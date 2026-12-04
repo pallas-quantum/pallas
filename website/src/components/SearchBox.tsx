@@ -18,10 +18,10 @@ export function SearchBox({ net, defaultValue = '' }: { net: NetworkKey; default
           placeholder="Block number, tx hash or address"
           autoComplete="off"
           spellCheck={false}
-          className="w-full rounded-lg border border-rim-strong bg-abyss py-3 pl-10 pr-3 font-mono text-sm text-starlight placeholder:text-dusk focus:border-aether focus:outline-none"
+          className="w-full rounded-[3px] border border-rim-strong bg-abyss py-3 pl-10 pr-3 font-mono text-sm text-starlight placeholder:text-dusk focus:border-aether focus:outline-none"
         />
       </div>
-      <button type="submit" className="rounded-lg bg-gradient-to-r from-aether-deep to-volt px-5 text-sm font-medium text-white hover:brightness-110 active:scale-[0.97]">
+      <button type="submit" className="rounded-[3px] bg-marble px-5 text-sm font-medium text-void hover:bg-white active:scale-[0.97]">
         Search
       </button>
     </form>

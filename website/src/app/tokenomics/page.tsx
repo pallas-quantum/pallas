@@ -27,7 +27,7 @@ export default function TokenomicsPage() {
       </PageHeader>
 
       <Container className="grid gap-16 py-14">
-        <section className="grid grid-cols-2 gap-6 rounded-xl border border-rim bg-deep/60 p-6 md:grid-cols-4">
+        <section className="grid grid-cols-2 gap-6 rounded-none border border-rim bg-deep/60 p-6 md:grid-cols-4">
           <Stat label="Initial reward" value="1 PAL" hint="per block" />
           <Stat label="Block time" value="15 s" hint={`${formatInt(BLOCKS_PER_DAY)} blocks/day`} />
           <Stat label="Halving" value={formatInt(HALVING_INTERVAL)} hint="blocks (≈4 years)" />
@@ -49,7 +49,7 @@ export default function TokenomicsPage() {
           <SectionHeading eyebrow="Halving timeline" title="Eight eras, 32 years" />
           <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {timeline.map((e) => (
-              <li key={e.era} className="grid gap-1.5 rounded-xl border border-rim bg-deep/60 p-4">
+              <li key={e.era} className="grid gap-1.5 rounded-none border border-rim bg-deep/60 p-4">
                 <span className="font-mono text-xs text-aether">Era {e.era}</span>
                 <span className="font-mono text-lg text-starlight">{formatAet(e.rewardWei, 8)} PAL</span>
                 <span className="text-xs text-dusk">

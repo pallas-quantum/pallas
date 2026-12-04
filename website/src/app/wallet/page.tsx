@@ -36,7 +36,7 @@ function PlatformCard({ platform }: { platform: Platform }) {
             <dt className="text-dusk">SHA-256</dt>
             <dd className="break-all font-mono text-xs text-starlight">{release.sha256}</dd>
           </div>
-          <a href={release.url} className="mt-1 rounded-lg bg-gradient-to-r from-aether-deep to-volt px-4 py-2 text-center text-sm font-medium text-white">
+          <a href={release.url} className="mt-1 rounded-[3px] bg-marble px-4 py-2 text-center text-sm font-medium text-void">
             Download v{release.version}
           </a>
           <ul className="list-disc pl-5 text-xs text-mist">

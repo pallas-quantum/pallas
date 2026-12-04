@@ -53,7 +53,7 @@ export default function AboutPage() {
           <SectionHeading eyebrow="Technical principles" title="How the project is run" />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {PRINCIPLES.map((p) => (
-              <div key={p.title} className="grid content-start gap-2 rounded-xl border border-rim bg-deep/60 p-5">
+              <div key={p.title} className="grid content-start gap-2 rounded-none border border-rim bg-deep/60 p-5">
                 <h3 className="font-medium text-starlight">{p.title}</h3>
                 <p className="text-sm leading-relaxed text-mist">{p.body}</p>
               </div>

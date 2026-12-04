@@ -78,7 +78,7 @@ export function NetworkTabs({ active, basePath }: { active: NetworkKey; basePath
     { key: 'testnet', label: 'Testnet' },
   ];
   return (
-    <div role="tablist" aria-label="Network" className="inline-flex rounded-lg border border-rim bg-abyss p-1">
+    <div role="tablist" aria-label="Network" className="inline-flex rounded-[3px] border border-rim bg-abyss p-1">
       {tabs.map((tab) => (
         <Link
           key={tab.key}
@@ -86,7 +86,7 @@ export function NetworkTabs({ active, basePath }: { active: NetworkKey; basePath
           aria-selected={active === tab.key}
           href={`${basePath}?net=${tab.key}`}
           scroll={false}
-          className="rounded-md px-4 py-1.5 text-sm text-mist transition-colors hover:text-starlight aria-selected:bg-shelf aria-selected:text-starlight"
+          className="rounded-[3px] px-4 py-1.5 text-sm text-mist transition-colors hover:text-starlight aria-selected:bg-shelf aria-selected:text-starlight"
         >
           {tab.label}
         </Link>
@@ -134,7 +134,7 @@ export function BlocksTable({ blocks, net }: { blocks: BlockSummary[]; net: Netw
 
 export function TxTable({ txs, net, symbol }: { txs: TxSummary[]; net: NetworkKey; symbol: string }) {
   if (txs.length === 0) {
-    return <p className="rounded-xl border border-rim px-4 py-6 text-sm text-dusk">No transactions in the most recent blocks.</p>;
+    return <p className="rounded-none border border-rim px-4 py-6 text-sm text-dusk">No transactions in the most recent blocks.</p>;
   }
   return (
     <TableWrap>

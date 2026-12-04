@@ -24,8 +24,8 @@ export function SiteHeader() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-rim/60 bg-void/80 backdrop-blur-md">
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-6 px-5 sm:px-8">
+    <header className="sticky top-0 z-40 bg-void/85 backdrop-blur-md">
+      <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between gap-6 border-b border-rim/45 px-5 md:px-10">
         <Link href="/" aria-label="Pallas home" className="shrink-0">
           <Logo />
         </Link>
@@ -37,7 +37,7 @@ export function SiteHeader() {
                 <Link
                   href={item.href}
                   aria-current={isActive(pathname, item.href) ? 'page' : undefined}
-                  className="rounded-md px-3 py-2 text-sm text-mist transition-colors hover:text-starlight aria-[current=page]:text-starlight aria-[current=page]:bg-shelf/70"
+                  className="px-2.5 py-2 text-sm text-dusk transition-colors hover:text-starlight aria-[current=page]:text-marble"
                 >
                   {item.label}
                 </Link>
@@ -48,7 +48,7 @@ export function SiteHeader() {
 
         <button
           type="button"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-rim text-starlight lg:hidden"
+          className="inline-flex h-10 w-10 items-center justify-center border border-rim/60 text-starlight lg:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? 'Close menu' : 'Open menu'}
@@ -58,14 +58,14 @@ export function SiteHeader() {
         </button>
       </div>
 
-      <nav id="mobile-nav" aria-label="Main" hidden={!open} className="border-t border-rim/60 bg-void lg:hidden">
-        <ul className="mx-auto grid max-w-6xl gap-1 px-5 py-4 sm:px-8">
+      <nav id="mobile-nav" aria-label="Main" hidden={!open} className="bg-void lg:hidden">
+        <ul className="mx-auto grid max-w-[1200px] divide-y divide-rim/30 border-b border-rim/45 px-5 py-2 md:px-10">
           {NAV.map((item) => (
             <li key={item.href}>
               <Link
                 href={item.href}
                 aria-current={isActive(pathname, item.href) ? 'page' : undefined}
-                className="block rounded-md px-3 py-3 text-base text-mist hover:bg-shelf hover:text-starlight aria-[current=page]:bg-shelf aria-[current=page]:text-starlight"
+                className="block py-3 text-base text-mist hover:text-starlight aria-[current=page]:text-marble"
               >
                 {item.label}
               </Link>

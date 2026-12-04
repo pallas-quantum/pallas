@@ -53,7 +53,7 @@ export default function RoadmapPage() {
                   <Pill tone={MILESTONE_TONE[phase.status]}>{STATUS_LABEL[phase.status]}</Pill>
                 </div>
                 <p className="max-w-2xl text-sm text-mist">{phase.summary}</p>
-                <ul className="grid gap-2 rounded-xl border border-rim bg-deep/60 p-4">
+                <ul className="grid gap-2 rounded-none border border-rim bg-deep/60 p-4">
                   {phase.items.map((item) => {
                     const ItemIcon = ICON[item.status];
                     return (

@@ -68,6 +68,11 @@ h1, h2, h3 {
   text-wrap: balance;
 }
 
+/* Cormorant defaults to old-style figures; data like 5,344 must sit on the baseline. */
+.font-display {
+  font-variant-numeric: lining-nums;
+}
+
 ::selection {
   background: color-mix(in oklab, var(--color-aether) 45%, transparent);
 }

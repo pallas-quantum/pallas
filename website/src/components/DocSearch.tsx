@@ -48,15 +48,15 @@ export function DocSearch({ index }: { index: DocIndexEntry[] }) {
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search docs"
         autoComplete="off"
-        className="w-full rounded-lg border border-rim bg-abyss py-2 pl-9 pr-3 text-sm text-starlight placeholder:text-dusk focus:border-aether focus:outline-none"
+        className="w-full rounded-[3px] border border-rim bg-abyss py-2 pl-9 pr-3 text-sm text-starlight placeholder:text-dusk focus:border-aether focus:outline-none"
       />
       {terms.length > 0 && (
-        <div className="mt-2 grid gap-1 rounded-lg border border-rim bg-deep p-2">
+        <div className="mt-2 grid gap-1 rounded-[3px] border border-rim bg-deep p-2">
           {results.length === 0 ? (
             <p className="px-2 py-1.5 text-xs text-dusk">No pages match “{query}”.</p>
           ) : (
             results.map(({ doc }) => (
-              <Link key={doc.slug} href={`/docs/${doc.slug}`} onClick={() => setQuery('')} className="grid gap-0.5 rounded-md px-2 py-1.5 hover:bg-shelf">
+              <Link key={doc.slug} href={`/docs/${doc.slug}`} onClick={() => setQuery('')} className="grid gap-0.5 rounded-[3px] px-2 py-1.5 hover:bg-shelf">
                 <span className="text-sm text-starlight">{doc.title}</span>
                 <span className="line-clamp-2 text-xs text-dusk">{snippet(doc.text, terms[0] ?? '')}</span>
               </Link>

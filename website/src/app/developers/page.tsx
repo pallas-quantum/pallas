@@ -87,7 +87,7 @@ export default function DevelopersPage() {
           <ul className="sticky top-24 grid gap-1 text-sm">
             {SECTIONS.map((s) => (
               <li key={s.id}>
-                <a href={`#${s.id}`} className="block rounded-md px-3 py-1.5 text-mist hover:bg-shelf hover:text-starlight">
+                <a href={`#${s.id}`} className="block rounded-[3px] px-3 py-1.5 text-mist hover:bg-shelf hover:text-starlight">
                   {s.label}
                 </a>
               </li>

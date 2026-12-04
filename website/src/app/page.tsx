@@ -1,20 +1,25 @@
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, BookOpen, Download } from 'lucide-react';
-import { HeroStatue } from '@/components/HeroStatue';
-import { LatticeField } from '@/components/LatticeField';
-import { NetworkNotice, NetworkStatusPill } from '@/components/network';
-import { Container, Eyebrow, LinkButton, MILESTONE_TONE, Pill, SectionHeading } from '@/components/ui';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { NetworkStatusPill } from '@/components/network';
+import { LinkButton, MILESTONE_TONE, Pill, Section } from '@/components/ui';
 import { getNetworkSnapshot, type NetworkSnapshot } from '@/lib/network';
-import { formatDifficulty, formatInt, shortHash, timeAgo } from '@/lib/format';
+import { formatInt, shortHash, timeAgo } from '@/lib/format';
 import { PROTOCOL } from '@/lib/site';
 import { ROADMAP, STATUS_LABEL } from '@/lib/roadmap';
 
 export const dynamic = 'force-dynamic';
 
-const PILLARS = [
+const FACTS = [
+  { k: 'Signature', v: 'ML-DSA-65', d: 'NIST FIPS 204' },
+  { k: 'Consensus', v: 'Proof of Work', d: 'Ethash, ASERT difficulty' },
+  { k: 'Block time', v: '15 s', d: 'target' },
+  { k: 'Issuance', v: '16.82M PAL', d: 'scheduled, 0 premine' },
+];
+
+const DESIGN = [
   {
     title: 'Post-quantum signatures',
-    body: 'Every transaction is authenticated with ML-DSA-65 (NIST FIPS 204). ECDSA transactions are invalid from genesis, so no account depends on elliptic-curve keys.',
+    body: 'Every transaction is authenticated with ML-DSA-65. ECDSA transactions are invalid from genesis, so no account depends on elliptic-curve keys.',
     href: '/docs/ml-dsa-65',
   },
   {
@@ -23,255 +28,237 @@ const PILLARS = [
     href: '/docs/consensus',
   },
   {
-    title: 'EVM-compatible',
-    body: 'Solidity, the ABI, gas accounting, receipts and logs work as developers expect. Only the way transactions are signed changes.',
+    title: 'EVM execution',
+    body: 'Solidity, the ABI, gas accounting, receipts and logs work as on other EVM chains. Only transaction signing changes.',
     href: '/developers',
   },
 ];
 
 const ECOSYSTEM = [
-  { title: 'Network', body: 'Live status of mainnet and testnet, read from node RPC.', href: '/network' },
-  { title: 'Explorer', body: 'Blocks, transactions and accounts, including PQ signature data.', href: '/explorer' },
-  { title: 'Wallets', body: 'Local key custody with ML-DSA-65 signing, with release status per platform.', href: '/wallet' },
-  { title: 'Developers', body: 'RPC, SDK plans, and an in-browser signing playground.', href: '/developers' },
+  { title: 'Network', body: 'Status of mainnet and testnet, read from node RPC', href: '/network' },
+  { title: 'Explorer', body: 'Blocks, transactions and accounts', href: '/explorer' },
+  { title: 'Wallets', body: 'Release status for each platform', href: '/wallet' },
+  { title: 'Developers', body: 'RPC, SDK plans and a signing playground', href: '/developers' },
+  { title: 'Documentation', body: 'Specifications, decisions and open questions', href: '/docs' },
 ];
 
-function NetworkColumn({ snapshot }: { snapshot: NetworkSnapshot }) {
+const SIZES = [
+  { label: 'Public key', pq: PROTOCOL.publicKeyBytes, ec: 33 },
+  { label: 'Signature', pq: PROTOCOL.signatureBytes, ec: 65 },
+  { label: 'Transfer', pq: PROTOCOL.transferBytes, ec: 110 },
+];
+
+const lead = 'font-display text-[1.75rem] leading-[1.2] text-marble sm:text-[2.1rem]';
+const row = 'border-t border-rim/45';
+
+function NetworkRow({ snapshot }: { snapshot: NetworkSnapshot }) {
   const live = snapshot.state === 'live';
   return (
-    <div className="grid gap-5 py-7 sm:px-8 sm:first:pl-0">
-      <div className="flex items-center justify-between gap-3">
-        <span className="font-display text-2xl text-starlight">{snapshot.network.name}</span>
+    <div className={`grid grid-cols-2 gap-4 py-5 sm:grid-cols-[1.2fr_1fr_1fr_1.2fr] sm:items-center ${row}`}>
+      <span className="font-display text-2xl text-starlight">{snapshot.network.name}</span>
+      <span className="text-right text-sm sm:order-last sm:text-left">
         <NetworkStatusPill snapshot={snapshot} />
-      </div>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
-        <div className="grid gap-1">
-          <dt className="text-[0.7rem] uppercase tracking-[0.18em] text-dusk">Chain ID</dt>
-          <dd className="font-mono text-lg text-starlight">{snapshot.network.chainId}</dd>
-        </div>
-        <div className="grid gap-1">
-          <dt className="text-[0.7rem] uppercase tracking-[0.18em] text-dusk">{live ? 'Block height' : 'Status'}</dt>
-          <dd className={live ? 'font-mono text-lg text-starlight' : 'text-mist'}>
-            {live ? formatInt(snapshot.blockNumber) : snapshot.state === 'not-launched' ? 'Not launched' : 'Node unavailable'}
-          </dd>
-        </div>
-        {live && (
-          <>
-            <div className="grid gap-1">
-              <dt className="text-[0.7rem] uppercase tracking-[0.18em] text-dusk">Avg block time</dt>
-              <dd className="font-mono text-lg text-starlight">{snapshot.averageBlockTime ? `${snapshot.averageBlockTime.toFixed(1)} s` : '—'}</dd>
-            </div>
-            <div className="grid gap-1">
-              <dt className="text-[0.7rem] uppercase tracking-[0.18em] text-dusk">Difficulty</dt>
-              <dd className="font-mono text-lg text-starlight">{formatDifficulty(snapshot.difficulty)}</dd>
-            </div>
-          </>
-        )}
-      </dl>
+      </span>
+      <span className="grid gap-0.5">
+        <span className="text-xs text-dusk">Chain ID</span>
+        <span className="font-mono text-starlight">{snapshot.network.chainId}</span>
+      </span>
+      <span className="grid gap-0.5">
+        <span className="text-xs text-dusk">{live ? 'Block height' : 'Blocks'}</span>
+        <span className="font-mono text-starlight">{live ? formatInt(snapshot.blockNumber) : '—'}</span>
+      </span>
     </div>
   );
 }
 
 export default async function HomePage() {
   const [mainnet, testnet] = await Promise.all([getNetworkSnapshot('mainnet'), getNetworkSnapshot('testnet')]);
-  const liveForActivity = [testnet, mainnet].find((s) => s.state === 'live');
+  const live = [testnet, mainnet].find((s) => s.state === 'live');
+  const done = ROADMAP.filter((p) => p.status === 'completed').length;
+  const current = ROADMAP.find((p) => p.status === 'in-progress');
 
   return (
     <>
-      {/* Hero banner */}
-      <section className="relative isolate overflow-hidden border-b border-rim/40">
-        <LatticeField className="absolute inset-0 -z-20 h-full w-full opacity-40" />
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_72%_45%,rgba(109,92,232,0.28),transparent_50%),radial-gradient(ellipse_at_10%_90%,rgba(91,149,255,0.10),transparent_45%),linear-gradient(180deg,transparent_60%,#04060c)]" />
-        <Container className="grid items-center gap-6 pb-16 pt-10 sm:pt-14 lg:min-h-[640px] lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)] lg:gap-4 lg:py-10">
-          <div className="order-2 grid gap-7 lg:order-1">
-            <div className="flex flex-wrap items-center gap-3">
-              <Pill tone="aether">Phase 1 · Protocol research</Pill>
-              <span className="text-xs text-dusk">No network is live yet</span>
-            </div>
-            <h1 className="font-display text-[2.9rem] font-medium leading-[1.02] text-marble sm:text-7xl lg:text-[5.2rem]">
-              The next era of <em className="font-display italic text-aether">blockchain</em> security
+      <section className="mx-auto w-full max-w-[1200px]">
+        <div className="grid px-5 md:grid-cols-12 md:gap-10 md:px-10">
+          <div className="grid content-center gap-8 pb-12 pt-14 md:col-span-7 md:py-24">
+            <Pill tone="aether">Phase 1, protocol research. No network is live yet.</Pill>
+            <h1 className="font-display text-[3rem] font-medium leading-[1] text-marble sm:text-7xl lg:text-[5.4rem]">
+              The next era of blockchain security
             </h1>
-            <p className="max-w-xl text-lg leading-relaxed text-mist">
+            <p className="max-w-lg text-lg leading-relaxed text-mist">
               A decentralized Layer 1 built with Proof of Work and post-quantum cryptographic authentication.
             </p>
-            <div className="flex flex-wrap gap-2.5">
+            <div className="flex flex-wrap gap-3">
               <LinkButton href="/network">
                 Explore Network <ArrowRight size={16} />
               </LinkButton>
               <LinkButton href="/wallet" variant="secondary">
-                <Download size={16} /> Download Wallet
+                Download Wallet
               </LinkButton>
-              <LinkButton href="/docs" variant="ghost" className="px-3">
-                <BookOpen size={16} /> Read Documentation
+              <LinkButton href="/docs" variant="secondary">
+                Read Documentation
               </LinkButton>
             </div>
-            <dl className="mt-2 grid max-w-xl grid-cols-3 gap-4 border-t border-rim/60 pt-6">
-              {[
-                ['Signature', 'ML-DSA-65'],
-                ['Consensus', 'Proof of Work'],
-                ['Execution', 'EVM'],
-              ].map(([k, v]) => (
-                <div key={k} className="grid gap-1">
-                  <dt className="text-[0.68rem] uppercase tracking-[0.2em] text-dusk">{k}</dt>
-                  <dd className="text-sm text-starlight sm:text-base">{v}</dd>
-                </div>
-              ))}
-            </dl>
           </div>
-          <div className="order-1 mx-auto w-full max-w-[300px] sm:max-w-[400px] lg:order-2 lg:max-w-[560px]">
-            <HeroStatue />
+          <div className="flex items-end justify-center md:col-span-5 md:justify-end">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand/pallas-mark-white.svg"
+              alt="Pallas"
+              width={1436}
+              height={1748}
+              className="block h-auto w-[62%] max-w-[300px] select-none md:w-full md:max-w-[430px]"
+              draggable={false}
+            />
           </div>
-        </Container>
+        </div>
+        {/* gap-px over a rule-coloured ground gives exact 1px grid lines that meet the frame */}
+        <dl className="grid grid-cols-2 gap-px border-t border-rim/45 bg-rim/45 md:grid-cols-4">
+          {FACTS.map((f, i) => (
+            <div key={f.k} className={`grid gap-1 bg-void py-6 ${i % 2 === 0 ? 'pl-5 pr-4' : 'px-4'} md:px-10 ${i === 0 ? 'md:pl-10' : ''}`}>
+              <dt className="text-xs text-dusk">{f.k}</dt>
+              <dd className="text-lg text-marble">{f.v}</dd>
+              <dd className="text-xs text-dusk">{f.d}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
-      <Container className="grid gap-28 py-24">
-        <section aria-labelledby="stats-title" className="grid gap-6">
-          <SectionHeading
-            id="stats-title"
-            eyebrow="Network statistics"
-            title="Read from the chain, or not shown at all"
-            intro="Figures appear here only when a node answers. Until the testnet launches, each network shows its planned chain ID and status."
-          />
-          <div className="grid divide-y divide-rim/60 border-y border-rim/60 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-            <NetworkColumn snapshot={mainnet} />
-            <NetworkColumn snapshot={testnet} />
-          </div>
-        </section>
+      <Section label="Networks" id="networks">
+        <p className={`${lead} mb-10 max-w-2xl`}>Mainnet and testnet are not running yet. Their figures appear here once a node responds.</p>
+        <div className="border-b border-rim/45">
+          <NetworkRow snapshot={mainnet} />
+          <NetworkRow snapshot={testnet} />
+        </div>
+      </Section>
 
-        <section aria-labelledby="pillars-title" className="grid gap-10">
-          <SectionHeading id="pillars-title" eyebrow="Technology" title="Three decisions define the chain" />
-          <div className="grid gap-10 md:grid-cols-3 md:gap-8">
-            {PILLARS.map(({ title, body, href }) => (
-              <article key={title} className="grid content-start gap-4 border-t border-aether/40 pt-6">
-                <h3 className="font-display text-[1.7rem] leading-tight text-starlight">{title}</h3>
-                <p className="text-[0.95rem] leading-relaxed text-mist">{body}</p>
-                <Link href={href} className="inline-flex w-fit items-center gap-1.5 text-sm text-starlight underline decoration-rim-strong underline-offset-4 hover:decoration-aether">
-                  Learn more <ArrowRight size={14} />
+      <Section label="Protocol design" id="design">
+        <p className={`${lead} mb-10 max-w-2xl`}>Pallas changes how transactions are signed and how blocks are produced. Execution is a standard EVM.</p>
+        <div className="border-b border-rim/45">
+          {DESIGN.map((d) => (
+            <article key={d.title} className={`grid gap-3 py-7 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:gap-10 ${row}`}>
+              <h3 className="font-display text-2xl leading-tight text-starlight">{d.title}</h3>
+              <div className="grid gap-3">
+                <p className="leading-relaxed text-mist">{d.body}</p>
+                <Link href={d.href} className="inline-flex w-fit items-center gap-1.5 text-sm text-aether hover:text-marble">
+                  Read the specification <ArrowRight size={14} />
                 </Link>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section aria-labelledby="pq-title" className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-          <div className="grid gap-6">
-            <SectionHeading
-              id="pq-title"
-              eyebrow="Post-quantum authentication"
-              title="Larger keys, stronger assumptions"
-              intro={
-                <p>
-                  Shor's algorithm breaks the elliptic-curve signatures most blockchains use. ML-DSA rests on module-lattice problems
-                  for which no efficient quantum attack is known. The price is size: a Pallas transfer is about 48 times larger than an
-                  Ethereum one, and the protocol prices that explicitly.
-                </p>
-              }
-            />
-            <LinkButton href="/developers#playground" variant="secondary" className="w-fit">
-              Sign a transaction in your browser <ArrowRight size={16} />
-            </LinkButton>
-          </div>
-          <div className="grid gap-6 rounded-2xl border border-rim/70 bg-deep/40 p-6 sm:p-8">
-            {[
-              { label: 'Public key', pq: PROTOCOL.publicKeyBytes, ec: 33 },
-              { label: 'Signature', pq: PROTOCOL.signatureBytes, ec: 65 },
-              { label: 'Transfer transaction', pq: PROTOCOL.transferBytes, ec: 110 },
-            ].map((row) => (
-              <div key={row.label} className="grid gap-2.5">
-                <div className="flex items-baseline justify-between text-sm">
-                  <span className="text-starlight">{row.label}</span>
-                  <span className="font-mono text-xs text-dusk">bytes</span>
-                </div>
-                <div className="grid grid-cols-[5.5rem_minmax(0,1fr)_3.5rem] items-center gap-x-3 gap-y-2 text-xs">
-                  <span className="text-aether">ML-DSA-65</span>
-                  <span className="h-1.5 rounded-full bg-gradient-to-r from-aether to-volt" style={{ width: `${(row.pq / PROTOCOL.transferBytes) * 100}%` }} />
-                  <span className="text-right font-mono text-starlight">{formatInt(row.pq)}</span>
-                  <span className="text-dusk">ECDSA</span>
-                  <span className="h-1.5 min-w-[3px] rounded-full bg-rim-strong" style={{ width: `${(row.ec / PROTOCOL.transferBytes) * 100}%` }} />
-                  <span className="text-right font-mono text-mist">≈{row.ec}</span>
-                </div>
               </div>
-            ))}
-            <p className="text-xs text-dusk">Sizes from FIPS 204 and the published Pallas test vectors.</p>
-          </div>
-        </section>
+            </article>
+          ))}
+        </div>
+      </Section>
 
-        <section aria-labelledby="eco-title" className="grid gap-8">
-          <SectionHeading id="eco-title" eyebrow="Ecosystem" title="Infrastructure around the chain" />
-          <ul className="grid border-t border-rim/60">
-            {ECOSYSTEM.map(({ title, body, href }) => (
-              <li key={title}>
-                <Link
-                  href={href}
-                  className="group grid gap-1 border-b border-rim/60 py-6 transition-colors hover:bg-deep/40 sm:grid-cols-[14rem_minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-3"
-                >
-                  <span className="font-display text-2xl text-starlight">{title}</span>
-                  <span className="text-[0.95rem] text-mist">{body}</span>
-                  <ArrowUpRight size={18} className="hidden text-dusk transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-aether sm:block" />
+      <Section
+        label="Key and signature size"
+        id="sizes"
+        aside={
+          <Link href="/developers#playground" className="inline-flex w-fit items-center gap-1.5 text-sm text-aether hover:text-marble">
+            Sign one in your browser <ArrowRight size={14} />
+          </Link>
+        }
+      >
+        <p className={`${lead} mb-10 max-w-2xl`}>
+          A Pallas transfer is 5,344 bytes, about 48 times an ECDSA transfer. The fee schedule prices the extra bytes.
+        </p>
+        <div className="border-b border-rim/45">
+          {SIZES.map((s) => (
+            <div key={s.label} className={`grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-6 gap-y-2 py-5 sm:grid-cols-[9rem_minmax(0,1fr)] ${row}`}>
+              <span className="row-span-2 text-sm text-starlight">{s.label}</span>
+              <div className="grid grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-4">
+                <span className="h-[3px] bg-aether" style={{ width: `${(s.pq / PROTOCOL.transferBytes) * 100}%` }} />
+                <span className="text-right font-mono text-sm text-starlight">{formatInt(s.pq)}</span>
+              </div>
+              <div className="grid grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-4">
+                <span className="h-[3px] min-w-[2px] bg-dusk" style={{ width: `${(s.ec / PROTOCOL.transferBytes) * 100}%` }} />
+                <span className="text-right font-mono text-sm text-dusk">≈{s.ec}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-xs text-dusk">
+          <span className="inline-flex items-center gap-2">
+            <span className="h-[3px] w-4 bg-aether" />
+            ML-DSA-65 (bytes)
+          </span>
+          <span className="inline-flex items-center gap-2">
+            <span className="h-[3px] w-4 bg-dusk" />
+            ECDSA, for comparison
+          </span>
+        </p>
+      </Section>
+
+      <Section label="Infrastructure" id="ecosystem">
+        <ul className="border-b border-rim/45">
+          {ECOSYSTEM.map((e) => (
+            <li key={e.title} className={row}>
+              <Link href={e.href} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 py-5 sm:grid-cols-[15rem_minmax(0,1fr)_auto]">
+                <span className="font-display text-2xl text-starlight transition-colors group-hover:text-marble">{e.title}</span>
+                <span className="col-start-1 text-sm text-dusk sm:col-start-auto">{e.body}</span>
+                <ArrowUpRight
+                  size={18}
+                  className="col-start-2 row-span-2 row-start-1 text-dusk transition-colors group-hover:text-aether sm:col-start-auto sm:row-span-1 sm:row-start-auto"
+                />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section
+        label="Roadmap"
+        id="roadmap"
+        aside={
+          <Link href="/roadmap" className="inline-flex w-fit items-center gap-1.5 text-sm text-aether hover:text-marble">
+            Full roadmap <ArrowRight size={14} />
+          </Link>
+        }
+      >
+        <p className={`${lead} mb-10 max-w-2xl`}>
+          {current ? `${current.title} is in progress.` : 'Development has not started.'}{' '}
+          {done > 0 ? `${done} of ${ROADMAP.length} phases are complete.` : `None of the ${ROADMAP.length} phases is complete yet.`}
+        </p>
+        <ol className="border-b border-rim/45">
+          {ROADMAP.map((p) => (
+            <li key={p.id} className={`grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-baseline gap-4 py-4 ${row}`}>
+              <span className="font-mono text-xs text-dusk">{p.id}</span>
+              <span className={p.status === 'in-progress' ? 'text-marble' : 'text-mist'}>{p.title}</span>
+              <Pill tone={MILESTONE_TONE[p.status]}>{STATUS_LABEL[p.status]}</Pill>
+            </li>
+          ))}
+        </ol>
+      </Section>
+
+      <Section label="Recent blocks" id="activity">
+        {live && live.state === 'live' ? (
+          <ul className="border-b border-rim/45">
+            {live.latestBlocks.slice(0, 6).map((b) => (
+              <li key={b.hash} className={`grid grid-cols-2 gap-3 py-4 text-sm sm:grid-cols-4 ${row}`}>
+                <Link href={`/explorer/block/${b.number}?net=${live.network.key}`} className="font-mono text-aether hover:text-marble">
+                  #{formatInt(b.number)}
                 </Link>
+                <span className="font-mono text-xs text-dusk">{shortHash(b.hash)}</span>
+                <span className="text-mist">{b.txCount} txs</span>
+                <span className="text-dusk">{timeAgo(b.timestamp)}</span>
               </li>
             ))}
           </ul>
-        </section>
+        ) : (
+          <p className={`${lead} max-w-2xl text-mist`}>No blocks yet. The first ones will come from the public testnet.</p>
+        )}
+      </Section>
 
-        <section aria-labelledby="road-title" className="grid gap-10">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <SectionHeading id="road-title" eyebrow="Roadmap" title="From research to mainnet" />
-            <Link href="/roadmap" className="inline-flex items-center gap-1 text-sm text-starlight underline decoration-rim-strong underline-offset-4 hover:decoration-aether">
-              Full roadmap <ArrowRight size={14} />
-            </Link>
-          </div>
-          <ol className="relative grid gap-6 sm:grid-cols-3 lg:grid-cols-6">
-            <span className="absolute left-0 right-0 top-[7px] hidden h-px bg-rim/70 lg:block" aria-hidden="true" />
-            {ROADMAP.slice(0, 6).map((phase) => (
-              <li key={phase.id} className="relative grid content-start gap-3">
-                <span
-                  className={`h-[15px] w-[15px] rounded-full border-2 ${phase.status === 'in-progress' ? 'border-aether bg-aether/30' : phase.status === 'completed' ? 'border-ok bg-ok/30' : 'border-rim-strong bg-void'}`}
-                  aria-hidden="true"
-                />
-                <span className="font-mono text-xs text-dusk">{phase.id}</span>
-                <span className="font-display text-xl leading-tight text-starlight">{phase.title}</span>
-                <Pill tone={MILESTONE_TONE[phase.status]} className="w-fit">
-                  {STATUS_LABEL[phase.status]}
-                </Pill>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section aria-labelledby="activity-title" className="grid gap-8">
-          <SectionHeading id="activity-title" eyebrow="Latest network activity" title="Recent blocks" />
-          {liveForActivity && liveForActivity.state === 'live' ? (
-            <ul className="grid border-t border-rim/60">
-              {liveForActivity.latestBlocks.slice(0, 6).map((b) => (
-                <li key={b.hash} className="flex flex-wrap items-center justify-between gap-3 border-b border-rim/60 px-1 py-4 text-sm">
-                  <Link href={`/explorer/block/${b.number}?net=${liveForActivity.network.key}`} className="font-mono text-volt hover:underline">
-                    #{formatInt(b.number)}
-                  </Link>
-                  <span className="font-mono text-xs text-dusk">{shortHash(b.hash)}</span>
-                  <span className="text-mist">{b.txCount} txs</span>
-                  <span className="text-dusk">{timeAgo(b.timestamp)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : testnet.state !== 'live' ? (
-            <NetworkNotice snapshot={testnet} />
-          ) : null}
-        </section>
-
-        <section className="relative isolate overflow-hidden rounded-3xl border border-rim/60 bg-[radial-gradient(ellipse_at_80%_50%,rgba(109,92,232,0.22),transparent_60%)] px-6 py-14 sm:px-12">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/pallas-mark-white.svg" alt="" aria-hidden="true" className="pointer-events-none absolute -bottom-16 right-4 -z-10 hidden h-[140%] w-auto opacity-[0.08] sm:block" />
-          <div className="grid max-w-xl gap-5">
-            <Eyebrow>Follow the build</Eyebrow>
-            <h2 className="font-display text-4xl font-medium leading-tight text-marble sm:text-5xl">Read the specification before anything else.</h2>
-            <p className="text-mist">Every parameter, decision and open question is documented, with the alternatives that were rejected.</p>
-            <LinkButton href="/docs" className="w-fit">
-              Open the documentation <ArrowRight size={16} />
-            </LinkButton>
-          </div>
-        </section>
-      </Container>
+      <Section label="Documentation" id="docs">
+        <div className="grid gap-8">
+          <p className={`${lead} max-w-2xl`}>
+            The specification records every parameter, decision and open question, with the alternatives that were rejected.
+          </p>
+          <LinkButton href="/docs" className="w-fit">
+            Open the documentation <ArrowRight size={16} />
+          </LinkButton>
+        </div>
+      </Section>
     </>
   );
 }
