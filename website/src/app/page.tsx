@@ -79,8 +79,8 @@ export default async function HomePage() {
 
   return (
     <>
-      <section className="mx-auto w-full max-w-[1200px]">
-        <div className="grid px-5 md:grid-cols-12 md:gap-10 md:px-10">
+      <section className="mx-auto w-full max-w-none">
+        <div className="grid px-5 md:grid-cols-12 md:gap-10 md:px-10 xl:px-16">
           <div className="grid content-center gap-8 pb-12 pt-14 md:col-span-7 md:py-24">
             <Pill tone="aether">Phase 1, protocol research. No network is live yet.</Pill>
             <h1 className="font-display text-[3rem] font-medium leading-[1] text-marble sm:text-7xl lg:text-[5.4rem]">
@@ -116,7 +116,7 @@ export default async function HomePage() {
         {/* gap-px over a rule-coloured ground gives exact 1px grid lines that meet the frame */}
         <dl className="grid grid-cols-2 gap-px border-t border-rim/45 bg-rim/45 md:grid-cols-4">
           {FACTS.map((f, i) => (
-            <div key={f.k} className={`grid gap-1 bg-void py-6 ${i % 2 === 0 ? 'pl-5 pr-4' : 'px-4'} md:px-10 ${i === 0 ? 'md:pl-10' : ''}`}>
+            <div key={f.k} className={`grid gap-1 bg-void py-6 ${i % 2 === 0 ? 'pl-5 pr-4' : 'px-4'} md:px-10 xl:px-16 ${i === 0 ? 'md:pl-10 xl:pl-16' : ''}`}>
               <dt className="text-xs text-dusk">{f.k}</dt>
               <dd className="text-lg text-marble">{f.v}</dd>
               <dd className="text-xs text-dusk">{f.d}</dd>

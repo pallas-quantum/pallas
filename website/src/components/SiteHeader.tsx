@@ -25,7 +25,7 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 bg-void/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between gap-6 border-b border-rim/45 px-5 md:px-10">
+      <div className="mx-auto flex h-16 w-full max-w-none items-center justify-between gap-6 border-b border-rim/45 px-5 md:px-10 xl:px-16">
         <Link href="/" aria-label="Pallas home" className="shrink-0">
           <Logo />
         </Link>
@@ -59,7 +59,7 @@ export function SiteHeader() {
       </div>
 
       <nav id="mobile-nav" aria-label="Main" hidden={!open} className="bg-void lg:hidden">
-        <ul className="mx-auto grid max-w-[1200px] divide-y divide-rim/30 border-b border-rim/45 px-5 py-2 md:px-10">
+        <ul className="mx-auto grid max-w-none divide-y divide-rim/30 border-b border-rim/45 px-5 py-2 md:px-10 xl:px-16">
           {NAV.map((item) => (
             <li key={item.href}>
               <Link

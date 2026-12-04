@@ -3,26 +3,16 @@ import type { ComponentProps, ReactNode } from 'react';
 import type { MilestoneStatus } from '@/lib/roadmap';
 
 /*
-  Ledger grid. Every page sits inside one frame (FRAME_WIDTH) whose left and
-  right edges are drawn as vertical hairlines by <FrameLines/> in the root
-  layout. Horizontal rules are always drawn on a full-frame-width element, so
-  they meet the vertical lines exactly. Content is inset from the frame by
-  FRAME_PAD, never by ad-hoc padding on individual rows.
+  Full-width ledger grid. Horizontal rules run edge to edge; content is inset
+  by FRAME_PAD on every band, never by ad-hoc padding on individual rows, so
+  all text aligns to the same left edge and 12-column grid.
 */
-export const FRAME_WIDTH = 'max-w-[1200px]';
-export const FRAME_PAD = 'px-5 md:px-10';
+export const FRAME_WIDTH = 'max-w-none';
+export const FRAME_PAD = 'px-5 md:px-10 xl:px-16';
 const RULE = 'border-rim/45';
 
 export function Container({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`mx-auto w-full ${FRAME_WIDTH} ${FRAME_PAD} ${className}`}>{children}</div>;
-}
-
-export function FrameLines() {
-  return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[45] hidden md:block">
-      <div className={`mx-auto h-full w-full ${FRAME_WIDTH} border-x ${RULE}`} />
-    </div>
-  );
 }
 
 // A full-frame-width band with a rule on top: label column on the left, content on the right.

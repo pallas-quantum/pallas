@@ -34,8 +34,8 @@ const COLUMNS = [
 
 export function SiteFooter() {
   return (
-    <footer className="mx-auto w-full max-w-[1200px] border-t border-rim/45">
-      <div className="grid gap-10 px-5 py-14 md:grid-cols-12 md:gap-10 md:px-10">
+    <footer className="mx-auto w-full max-w-none border-t border-rim/45">
+      <div className="grid gap-10 px-5 py-14 md:grid-cols-12 md:gap-10 md:px-10 xl:px-16">
         <div className="grid content-start gap-3 md:col-span-3">
           <Link href="/" className="flex w-fit items-center gap-2.5 opacity-75 transition-opacity hover:opacity-100">
             <LogoMark size={22} />
@@ -64,7 +64,7 @@ export function SiteFooter() {
           </div>
         ))}
       </div>
-      <div className="grid gap-2 border-t border-rim/45 px-5 py-5 text-xs text-dusk/80 md:grid-cols-12 md:gap-10 md:px-10">
+      <div className="grid gap-2 border-t border-rim/45 px-5 py-5 text-xs text-dusk/80 md:grid-cols-12 md:gap-10 md:px-10 xl:px-16">
         <p className="md:col-span-6">{SITE.phase}. No network is live yet, and nothing has been audited.</p>
         <p className="md:col-span-6 md:text-right">Post-quantum signatures, not a claim of quantum-proof security.</p>
       </div>

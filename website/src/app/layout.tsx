@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from 'next';
 import { Cinzel, Cormorant_Garamond, IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
-import { FrameLines } from '@/components/ui';
 import { SITE } from '@/lib/site';
 import './globals.css';
 
@@ -41,7 +40,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[3px] focus:bg-shelf focus:px-4 focus:py-2">
           Skip to content
         </a>
-        <FrameLines />
         <SiteHeader />
         <main id="main" className="flex-1">
           {children}
