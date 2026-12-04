@@ -32,7 +32,7 @@ export function Section({
 }) {
   return (
     <section aria-labelledby={id} className={`mx-auto w-full ${FRAME_WIDTH} border-t ${RULE}`}>
-      <div className={`grid gap-8 py-16 md:grid-cols-12 md:gap-10 md:py-24 ${FRAME_PAD} ${className}`}>
+      <div className={`grid gap-8 py-14 md:grid-cols-12 md:gap-10 md:py-20 ${FRAME_PAD} ${className}`}>
         <div className="grid content-start gap-3 md:col-span-3">
           <h2 id={id} className="text-sm text-dusk">
             {label}

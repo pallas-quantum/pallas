@@ -47,7 +47,7 @@ export function ImageBanner({
       <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(4,6,12,0.5)_0%,rgba(4,6,12,0.85)_60%,#04060c_100%)] md:hidden" />
       <div className={`absolute inset-0 -z-10 hidden md:block ${horizontal}`} />
       <div className="absolute inset-0 -z-10 hidden bg-[linear-gradient(180deg,#04060c_0%,transparent_18%,transparent_78%,#04060c_100%)] md:block" />
-      <div className="grid min-h-[520px] px-5 md:min-h-[640px] md:grid-cols-12 md:gap-10 md:px-10 xl:px-16">
+      <div className="grid min-h-[480px] px-5 md:min-h-[560px] md:grid-cols-12 md:gap-10 md:px-10 xl:px-16">
         <div className={`grid content-center gap-6 py-20 ${column}`}>
           <p className="font-brand text-sm tracking-[0.3em] text-mist">{eyebrow}</p>
           <h2 id={id} className="font-display text-[2.6rem] font-medium leading-[1.04] text-marble sm:text-6xl">

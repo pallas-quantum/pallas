@@ -35,14 +35,6 @@ const DESIGN = [
   },
 ];
 
-const ECOSYSTEM = [
-  { title: 'Network', body: 'Status of mainnet and testnet, read from node RPC', href: '/network' },
-  { title: 'Explorer', body: 'Blocks, transactions and accounts', href: '/explorer' },
-  { title: 'Wallets', body: 'Release status for each platform', href: '/wallet' },
-  { title: 'Developers', body: 'RPC, SDK plans and a signing playground', href: '/developers' },
-  { title: 'Documentation', body: 'Specifications, decisions and open questions', href: '/docs' },
-];
-
 const SIZES = [
   { label: 'Public key', pq: PROTOCOL.publicKeyBytes, ec: 33 },
   { label: 'Signature', pq: PROTOCOL.signatureBytes, ec: 65 },
@@ -133,25 +125,6 @@ export default async function HomePage() {
         </dl>
       </section>
 
-      <Section label="Networks" id="networks">
-        <p className={`${lead} mb-10 max-w-2xl`}>Mainnet and testnet are not running yet. Their figures appear here once a node responds.</p>
-        <div className="border-b border-rim/45">
-          <NetworkRow snapshot={mainnet} />
-          <NetworkRow snapshot={testnet} />
-        </div>
-      </Section>
-
-      <ImageBanner
-        id="open-mining"
-        image="hero-head"
-        focus="object-[30%_35%]"
-        side="right"
-        eyebrow="PROOF OF WORK"
-        title="Open to every miner."
-        body="Blocks are produced by permissionless Ethash mining. There is no premine and no allocation: every PAL is issued to whoever mines it, on a published schedule."
-        link={{ href: '/mining', label: 'How mining works' }}
-      />
-
       <Section label="Protocol design" id="design">
         <p className={`${lead} mb-10 max-w-2xl`}>Pallas changes how transactions are signed and how blocks are produced. Execution is a standard EVM.</p>
         <div className="border-b border-rim/45">
@@ -219,21 +192,42 @@ export default async function HomePage() {
         </p>
       </Section>
 
-      <Section label="Infrastructure" id="ecosystem">
-        <ul className="border-b border-rim/45">
-          {ECOSYSTEM.map((e) => (
-            <li key={e.title} className={row}>
-              <Link href={e.href} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 py-5 sm:grid-cols-[15rem_minmax(0,1fr)_auto]">
-                <span className="font-display text-2xl text-starlight transition-colors group-hover:text-marble">{e.title}</span>
-                <span className="col-start-1 text-sm text-dusk sm:col-start-auto">{e.body}</span>
-                <ArrowUpRight
-                  size={18}
-                  className="col-start-2 row-span-2 row-start-1 text-dusk transition-colors group-hover:text-aether sm:col-start-auto sm:row-span-1 sm:row-start-auto"
-                />
-              </Link>
-            </li>
-          ))}
-        </ul>
+      <ImageBanner
+        id="open-mining"
+        image="hero-head"
+        focus="object-[30%_35%]"
+        side="right"
+        eyebrow="PROOF OF WORK"
+        title="Open to every miner."
+        body="Blocks are produced by permissionless Ethash mining. There is no premine and no allocation: every PAL is issued to whoever mines it, on a published schedule."
+        link={{ href: '/mining', label: 'How mining works' }}
+      />
+
+      <Section label="Networks" id="networks">
+        <p className={`${lead} mb-10 max-w-2xl`}>
+          {live ? 'Live figures, read from a Pallas node.' : 'Mainnet and testnet are not running yet. Their figures and latest blocks appear here once a node responds.'}
+        </p>
+        <div className="border-b border-rim/45">
+          <NetworkRow snapshot={mainnet} />
+          <NetworkRow snapshot={testnet} />
+        </div>
+        {live && live.state === 'live' && (
+          <div className="mt-12 grid gap-4">
+            <h3 className="text-sm text-dusk">Latest blocks on {live.network.name}</h3>
+            <ul className="border-y border-rim/45">
+              {live.latestBlocks.slice(0, 6).map((b) => (
+                <li key={b.hash} className="grid grid-cols-2 gap-3 border-b border-rim/45 py-4 text-sm last:border-0 sm:grid-cols-4">
+                  <Link href={`/explorer/block/${b.number}?net=${live.network.key}`} className="font-mono text-aether hover:text-marble">
+                    #{formatInt(b.number)}
+                  </Link>
+                  <span className="font-mono text-xs text-dusk">{shortHash(b.hash)}</span>
+                  <span className="text-mist">{b.txCount} txs</span>
+                  <span className="text-dusk">{timeAgo(b.timestamp)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </Section>
 
       <ImageBanner
@@ -269,25 +263,6 @@ export default async function HomePage() {
             </li>
           ))}
         </ol>
-      </Section>
-
-      <Section label="Recent blocks" id="activity">
-        {live && live.state === 'live' ? (
-          <ul className="border-b border-rim/45">
-            {live.latestBlocks.slice(0, 6).map((b) => (
-              <li key={b.hash} className={`grid grid-cols-2 gap-3 py-4 text-sm sm:grid-cols-4 ${row}`}>
-                <Link href={`/explorer/block/${b.number}?net=${live.network.key}`} className="font-mono text-aether hover:text-marble">
-                  #{formatInt(b.number)}
-                </Link>
-                <span className="font-mono text-xs text-dusk">{shortHash(b.hash)}</span>
-                <span className="text-mist">{b.txCount} txs</span>
-                <span className="text-dusk">{timeAgo(b.timestamp)}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className={`${lead} max-w-2xl text-mist`}>No blocks yet. The first ones will come from the public testnet.</p>
-        )}
       </Section>
 
       <ImageBanner
