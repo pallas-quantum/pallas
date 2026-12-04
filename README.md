@@ -13,6 +13,8 @@ An independent, EVM-compatible, Proof-of-Work Layer 1 with post-quantum (ML-DSA-
 | `research/tokenomics/` | exact issuance calculator and fee-split model |
 | `research/difficulty/` | ASERT vs EIP-100 difficulty simulator |
 | `tools/` | chain-ID collision check, ACVP vector extraction |
+| `website/` | official website: network dashboard, explorer, docs, wallet/mining pages (see `website/README.md`) |
+| `web/` | single-file in-browser PQ lab |
 
 ## Running the tests
 

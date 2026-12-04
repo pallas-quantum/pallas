@@ -1,0 +1,39 @@
+# Website + Caddy reverse proxy with automatic HTTPS.
+# Usage: set SITE_DOMAIN and the AETHERION_* variables in .env, then `docker compose up -d --build`.
+services:
+  web:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_SITE_URL: https://${SITE_DOMAIN:?set SITE_DOMAIN in .env}
+        NEXT_PUBLIC_GITHUB_URL: ${NEXT_PUBLIC_GITHUB_URL:-}
+        NEXT_PUBLIC_CONTACT_EMAIL: ${NEXT_PUBLIC_CONTACT_EMAIL:-}
+    restart: unless-stopped
+    environment:
+      AETHERION_MAINNET_RPC: ${AETHERION_MAINNET_RPC:-}
+      AETHERION_TESTNET_RPC: ${AETHERION_TESTNET_RPC:-}
+      AETHERION_EXPLORER_API: ${AETHERION_EXPLORER_API:-}
+      AETHERION_CHAIN_ID: ${AETHERION_CHAIN_ID:-38291}
+      AETHERION_TESTNET_CHAIN_ID: ${AETHERION_TESTNET_CHAIN_ID:-382910}
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

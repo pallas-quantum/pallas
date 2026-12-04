@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+/*
+  Aetherion design tokens. The site is deliberately single-theme (dark):
+  a night-sky ground, starlight text, and three accents drawn from the
+  brand: aether (violet), volt (electric blue), ion (cyan, used sparingly).
+*/
+@theme {
+  --color-void: #04060c;
+  --color-abyss: #080e1c;
+  --color-deep: #0e1629;
+  --color-shelf: #131d35;
+  --color-rim: #22304f;
+  --color-rim-strong: #34446b;
+  --color-starlight: #e8ecf8;
+  --color-mist: #a3aecb;
+  --color-dusk: #74809f;
+  --color-aether: #9b8cff;
+  --color-aether-deep: #6d5ce8;
+  --color-volt: #5b95ff;
+  --color-ion: #63e3e8;
+  --color-ok: #5fd49a;
+  --color-caution: #f1c26a;
+  --color-fault: #ff8b86;
+
+  --font-display: var(--font-cinzel), "Trajan Pro", Georgia, serif;
+  --font-sans: var(--font-plex), "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, Consolas, monospace;
+
+  --animate-drift: drift 60s linear infinite;
+  --animate-pulse-soft: pulse-soft 3s ease-in-out infinite;
+
+  @keyframes drift {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-80px, -40px, 0); }
+  }
+  @keyframes pulse-soft {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
+  }
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  background: var(--color-void);
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-void);
+  color: var(--color-starlight);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--color-aether) 45%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-volt);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Documentation prose (rendered markdown). */
+.prose-aet { color: var(--color-mist); line-height: 1.7; font-size: 0.98rem; max-width: 72ch; }
+.prose-aet > * + * { margin-top: 1rem; }
+.prose-aet h1 { font-family: var(--font-display); color: var(--color-starlight); font-size: 2rem; line-height: 1.2; }
+.prose-aet h2 { color: var(--color-starlight); font-size: 1.35rem; font-weight: 600; margin-top: 2.2rem; scroll-margin-top: 6rem; }
+.prose-aet h3 { color: var(--color-starlight); font-size: 1.08rem; font-weight: 600; margin-top: 1.6rem; scroll-margin-top: 6rem; }
+.prose-aet a { color: var(--color-volt); text-decoration: underline; text-underline-offset: 3px; }
+.prose-aet strong { color: var(--color-starlight); font-weight: 600; }
+.prose-aet ul { list-style: disc; padding-left: 1.3rem; }
+.prose-aet ol { list-style: decimal; padding-left: 1.3rem; }
+.prose-aet li + li { margin-top: 0.35rem; }
+.prose-aet code { font-family: var(--font-mono); font-size: 0.86em; color: var(--color-ion); background: var(--color-deep); padding: 0.1em 0.35em; border-radius: 4px; }
+.prose-aet pre { background: var(--color-abyss); border: 1px solid var(--color-rim); border-radius: 8px; padding: 1rem; overflow-x: auto; font-size: 0.84rem; line-height: 1.55; }
+.prose-aet pre code { background: none; padding: 0; color: var(--color-starlight); }
+.prose-aet table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 0.88rem; }
+.prose-aet th, .prose-aet td { border-bottom: 1px solid var(--color-rim); padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; }
+.prose-aet th { color: var(--color-starlight); font-weight: 600; }
+.prose-aet blockquote { border-left: 2px solid var(--color-aether); padding-left: 1rem; color: var(--color-starlight); }
+.prose-aet hr { border-color: var(--color-rim); }
