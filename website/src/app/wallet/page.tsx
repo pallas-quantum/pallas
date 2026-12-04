@@ -62,6 +62,7 @@ export default function WalletPage() {
         eyebrow="Wallet"
         title="Pallas wallets"
         intro="Official wallets generate ML-DSA-65 keys on your device and sign transactions locally. Your keys never leave your device."
+        image={{ name: 'hero-heavens', focus: 'object-[50%_32%]' }}
       >
         {!anyReleased && (
           <div className="pt-2">
