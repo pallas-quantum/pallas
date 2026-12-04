@@ -24,6 +24,7 @@ export default async function MiningPage() {
         eyebrow="Mining"
         title="Secure the chain with Proof of Work"
         intro="Pallas blocks are produced by permissionless Ethash miners. Mining opens with the public testnet."
+        image={{ name: 'hero-head', focus: 'object-[30%_45%]', variant: 'framed', caption: 'The ruins' }}
       />
 
       <Section label="How it works" id="how">

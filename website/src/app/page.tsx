@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
-import { ImageBanner } from '@/components/ImageBanner';
 import { NetworkStatusPill } from '@/components/network';
 import { LinkButton, MILESTONE_TONE, Pill, Section } from '@/components/ui';
 import { getNetworkSnapshot, type NetworkSnapshot } from '@/lib/network';
@@ -142,17 +141,6 @@ export default async function HomePage() {
         </div>
       </Section>
 
-      <ImageBanner
-        id="quantum-era"
-        image="hero-ruins"
-        focus="object-[78%_25%]"
-        side="left"
-        eyebrow="PALLAS"
-        title="Built for the quantum era."
-        body="Pallas is designed so that every account is protected by a NIST-standardised post-quantum signature from its first block. There are no elliptic-curve keys to retire later."
-        link={{ href: '/docs/cryptography', label: 'Read the security model' }}
-      />
-
       <Section
         label="Key and signature size"
         id="sizes"
@@ -192,17 +180,6 @@ export default async function HomePage() {
         </p>
       </Section>
 
-      <ImageBanner
-        id="open-mining"
-        image="hero-head"
-        focus="object-[30%_35%]"
-        side="right"
-        eyebrow="PROOF OF WORK"
-        title="Open to every miner."
-        body="Blocks are produced by permissionless Ethash mining. There is no premine and no allocation: every PAL is issued to whoever mines it, on a published schedule."
-        link={{ href: '/mining', label: 'How mining works' }}
-      />
-
       <Section label="Networks" id="networks">
         <p className={`${lead} mb-10 max-w-2xl`}>
           {live ? 'Live figures, read from a Pallas node.' : 'Mainnet and testnet are not running yet. Their figures and latest blocks appear here once a node responds.'}
@@ -230,17 +207,6 @@ export default async function HomePage() {
         )}
       </Section>
 
-      <ImageBanner
-        id="principles"
-        image="hero-altar"
-        focus="object-[50%_45%]"
-        side="left"
-        eyebrow="PRINCIPLES"
-        title="No premine. No admin keys."
-        body="Pallas has no team allocation, treasury or mint function. The protocol changes only through documented upgrades that node operators choose to run."
-        link={{ href: '/about#principles', label: 'Read the principles' }}
-      />
-
       <Section
         label="Roadmap"
         id="roadmap"
@@ -265,16 +231,6 @@ export default async function HomePage() {
         </ol>
       </Section>
 
-      <ImageBanner
-        id="docs"
-        image="hero-shattered"
-        focus="object-[58%_35%]"
-        side="left"
-        eyebrow="DOCUMENTATION"
-        title="Read the specification first."
-        body="Every parameter, decision and open question is documented, with the alternatives that were rejected."
-        link={{ href: '/docs', label: 'Open the documentation' }}
-      />
     </>
   );
 }

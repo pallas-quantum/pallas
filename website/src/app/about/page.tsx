@@ -25,6 +25,7 @@ export default function AboutPage() {
         eyebrow="About"
         title="About Pallas"
         intro="An independent, permissionless Layer 1 that authenticates every transaction with post-quantum cryptography."
+        image={{ name: 'hero-ruins', focus: 'object-[80%_30%]', variant: 'framed', caption: 'The guardian' }}
       />
 
       <Section label="Overview" id="overview">
