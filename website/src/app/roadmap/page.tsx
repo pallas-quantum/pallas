@@ -49,7 +49,7 @@ export default function RoadmapPage() {
                 </span>
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="font-mono text-sm text-aether">{phase.id}</span>
-                  <h2 className="font-display text-xl font-semibold tracking-wide text-starlight">{phase.title}</h2>
+                  <h2 className="font-display text-xl font-semibold text-starlight">{phase.title}</h2>
                   <Pill tone={MILESTONE_TONE[phase.status]}>{STATUS_LABEL[phase.status]}</Pill>
                 </div>
                 <p className="max-w-2xl text-sm text-mist">{phase.summary}</p>

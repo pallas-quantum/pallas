@@ -11,7 +11,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
   return (
     <Container className="grid justify-items-start gap-5 py-28">
       <p className="font-mono text-sm text-fault">Error</p>
-      <h1 className="font-display text-3xl font-semibold tracking-wide text-starlight">This page failed to load</h1>
+      <h1 className="font-display text-3xl font-semibold text-starlight">This page failed to load</h1>
       <p className="max-w-lg text-mist">
         Something went wrong while rendering it. Try again; if it keeps failing, the reference below helps identify the problem.
       </p>

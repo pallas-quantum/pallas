@@ -13,6 +13,7 @@
   --color-rim: #22304f;
   --color-rim-strong: #34446b;
   --color-starlight: #e8ecf8;
+  --color-marble: #eef1fa;
   --color-mist: #a3aecb;
   --color-dusk: #74809f;
   --color-aether: #9b8cff;
@@ -23,16 +24,22 @@
   --color-caution: #f1c26a;
   --color-fault: #ff8b86;
 
-  --font-display: var(--font-cinzel), "Trajan Pro", Georgia, serif;
+  --font-display: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-brand: var(--font-cinzel), "Trajan Pro", Georgia, serif;
   --font-sans: var(--font-plex), "Segoe UI", system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, Consolas, monospace;
 
   --animate-drift: drift 60s linear infinite;
   --animate-pulse-soft: pulse-soft 3s ease-in-out infinite;
+  --animate-orbit: orbit 140s linear infinite;
+  --animate-orbit-rev: orbit 200s linear infinite reverse;
 
   @keyframes drift {
     from { transform: translate3d(0, 0, 0); }
     to { transform: translate3d(-80px, -40px, 0); }
+  }
+  @keyframes orbit {
+    to { transform: rotate(360deg); }
   }
   @keyframes pulse-soft {
     0%, 100% { opacity: 1; }
@@ -83,8 +90,8 @@ h1, h2, h3 {
 /* Documentation prose (rendered markdown). */
 .prose-pallas { color: var(--color-mist); line-height: 1.7; font-size: 0.98rem; max-width: 72ch; }
 .prose-pallas > * + * { margin-top: 1rem; }
-.prose-pallas h1 { font-family: var(--font-display); color: var(--color-starlight); font-size: 2rem; line-height: 1.2; }
-.prose-pallas h2 { color: var(--color-starlight); font-size: 1.35rem; font-weight: 600; margin-top: 2.2rem; scroll-margin-top: 6rem; }
+.prose-pallas h1 { font-family: var(--font-display); color: var(--color-starlight); font-size: 2.6rem; font-weight: 500; line-height: 1.1; }
+.prose-pallas h2 { font-family: var(--font-display); color: var(--color-starlight); font-size: 1.75rem; font-weight: 500; margin-top: 2.2rem; scroll-margin-top: 6rem; }
 .prose-pallas h3 { color: var(--color-starlight); font-size: 1.08rem; font-weight: 600; margin-top: 1.6rem; scroll-margin-top: 6rem; }
 .prose-pallas a { color: var(--color-volt); text-decoration: underline; text-underline-offset: 3px; }
 .prose-pallas strong { color: var(--color-starlight); font-weight: 600; }

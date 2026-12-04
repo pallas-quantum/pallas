@@ -27,21 +27,21 @@ export default function AboutPage() {
       <Container className="grid gap-16 py-14">
         <section className="grid gap-6 lg:grid-cols-3">
           <Card className="grid content-start gap-3 lg:col-span-1">
-            <h2 className="font-display text-lg tracking-wide text-starlight">Overview</h2>
+            <h2 className="font-display text-lg text-starlight">Overview</h2>
             <p className="text-sm leading-relaxed text-mist">
               Pallas is a Proof-of-Work, EVM-compatible blockchain with its own genesis, coin, nodes and network. Its transactions are
               signed with ML-DSA-65 (NIST FIPS 204) instead of elliptic-curve signatures. The project is in its protocol research phase.
             </p>
           </Card>
           <Card className="grid content-start gap-3">
-            <h2 className="font-display text-lg tracking-wide text-starlight">Mission</h2>
+            <h2 className="font-display text-lg text-starlight">Mission</h2>
             <p className="text-sm leading-relaxed text-mist">
               Provide decentralised infrastructure whose accounts do not depend on public-key cryptography that a quantum-capable
               adversary could break.
             </p>
           </Card>
           <Card className="grid content-start gap-3">
-            <h2 className="font-display text-lg tracking-wide text-starlight">Vision</h2>
+            <h2 className="font-display text-lg text-starlight">Vision</h2>
             <p className="text-sm leading-relaxed text-mist">
               A chain that developers can use like any EVM network, that anyone can mine, and whose security assumptions are written
               down and open to challenge.
