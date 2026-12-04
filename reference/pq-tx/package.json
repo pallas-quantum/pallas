@@ -1,0 +1,17 @@
+{
+  "name": "@aetherion/pq-tx-reference",
+  "version": "0.1.0",
+  "description": "Reference codec, key derivation and test vectors for the Aetherion PQ transaction type (spec: docs/specs/pq-transactions.md)",
+  "main": "src/index.mjs",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "vectors": "node scripts/gen-vectors.mjs"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@noble/hashes": "2.4.0",
+    "@noble/post-quantum": "0.7.1"
+  },
+  "private": true
+}

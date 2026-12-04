@@ -1,0 +1,51 @@
+# Architecture Decision Records
+
+Each record states the context, the options, the decision (or *open*), and what would change it. Status values: **Accepted**, **Proposed** (default for Phase 2, revisit before testnet), **Open** (must be decided before the named gate).
+
+---
+
+## ADR-0001 — Execution client foundation · Proposed
+
+**Context.** Aetherion needs a full EVM and JSON-RPC stack, plus PoW (Ethash, total-difficulty fork choice, sealing and mining RPC). Upstream go-ethereum removed PoW after the Merge.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Fork `etclabscore/core-geth`** (Go) | Still has Ethash, TD fork choice, mining RPC and configurable EIP activation. Go 1.27 ships `crypto/mldsa`. | Described as being in maintenance mode. A disputed, unreviewed "v1.13.0" appeared in Sept 2026; the ETC ecosystem is moving to Besu. Lags upstream geth. |
+| B. Upstream go-ethereum + re-add Ethash | Best upstream security fixes | Re-implementing PoW consensus, sealing and fork choice is large consensus-critical work |
+| C. Hyperledger Besu (Java) | Actively maintained for ETC (Ethash/Etchash) | Java toolchain. PQ libraries less established on the JVM (BouncyCastle has ML-DSA). Larger codebase to patch. |
+| D. Reth (Rust), custom consensus | Modern, modular | No PoW; most work of all options |
+
+**Decision.** A for the Phase 2 devnet. Pin to a tag from the official `etclabscore/core-geth` repository, **not** the disputed v1.13.0. Keep Aetherion changes as a small, documented patch series (`node/PATCHES.md`). **Gate before public testnet:** re-assess core-geth maintenance. If it is unmaintained, port the patch series to Besu (C).
+
+**Verify in Phase 2:** core-geth builds with Go ≥ 1.27 (needed for `crypto/mldsa`); otherwise use Cloudflare CIRCL `sign/mldsa/mldsa65`.
+
+## ADR-0002 — Difficulty algorithm: ASERT (1 h half-life) · Proposed
+
+EIP-100 cannot hit 15 s (equilibrium ≈ divisor/ln 2) and recovers slowly from hash-rate shocks. ASERT hits 15.01 s, recovers 5–7× faster, and is unaffected by minority timestamp manipulation (`consensus.md` §4). Cost: a non-standard rule in an Ethash client, which is a contained patch to `CalcDifficulty`. Revisit if Phase 4 hash-hopping simulations show oscillation.
+
+## ADR-0003 — Base-fee split · Open (gate: mainnet parameter freeze)
+
+Proposal from the project brief: 70 % burned / 30 % to the miner.
+- *For:* adds fee revenue to a PoW security budget that halves every 4 years.
+- *Against:* the full burn is what makes EIP-1559 resistant to miner–user collusion and fee manipulation (Roughgarden, "Transaction Fee Mechanism Design for the Ethereum Blockchain", 2020). With a 30 % kickback, self-stuffing costs 70 % of the base fee. The effect on the security budget is modest when fees are low (`tokenomics.md` §3).
+- *Alternative:* 100 % burn of the base fee, with tips and subsidy only.
+
+**Plan.** Implement as chain-config `baseFeeMinerShareBps` (range 0–10000). Devnet and testnet run at 3000 as proposed. Decide the mainnet value from testnet fee data and Phase 4 simulations.
+
+## ADR-0004 — Account authentication via KeyRegistry predeploy · Proposed
+
+Options: (a) address = hash(pk), no rotation; (b) new account-RLP field `authKey` (changes the state trie format and breaks tooling); (c) **ownerless predeploy contract storing `authKeyHash` per address, read by the node during validation**; (d) smart-contract wallets only (ERC-4337 style).
+
+Decision: (c) for native accounts, plus (d) for recovery and multisig. (c) keeps the state format unchanged, makes rotation a normal transaction, and remains readable through standard RPC (`eth_getStorageAt`).
+
+## ADR-0005 — 20-byte addresses · Accepted (with documented risk)
+
+32-byte addresses would raise collision resistance from 80 bits (classical birthday bound) but would break `ADDRESS`/`CALLER`, ABI encoding and every EVM tool. A generic collision at 2^80 is the same exposure Ethereum has today (e.g. EOA/contract address collision). EIP-3607 rejects transactions from addresses with code. Revisit if the cost of 2^80 work drops materially.
+
+## ADR-0006 — Chain IDs · Proposed
+
+Mainnet **38291**, testnet **382910**, devnet **3829100**; `networkId = chainId`. No collision in chainid.network (2,934 entries) on 2026-12-04 (`tools/check_chain_ids.py`). Before launch: re-run the check and register via a PR to `ethereum-lists/chains`.
+
+## ADR-0007 — Reference implementation library: `@noble/post-quantum` 0.7.1 · Accepted for reference/tests only
+
+Passes NIST ACVP keyGen and sigVer vectors. Not recommended for production key custody without its own audit review. Node uses Go `crypto/mldsa` (stdlib). Wallet choice to be made in Phase 3.
