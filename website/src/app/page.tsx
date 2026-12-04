@@ -108,7 +108,7 @@ export default async function HomePage() {
               alt="Pallas"
               width={1436}
               height={1748}
-              className="block h-auto w-[62%] max-w-[300px] select-none md:w-full md:max-w-[430px]"
+              className="block h-auto w-[62%] max-w-[300px] translate-y-[2.75%] select-none md:w-full md:max-w-[430px]"
               draggable={false}
             />
           </div>
