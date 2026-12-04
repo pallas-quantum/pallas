@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FramedImage } from './FramedImage';
 import { LogoMark } from './Logo';
 import { SITE } from '@/lib/site';
 
@@ -36,11 +37,14 @@ export function SiteFooter() {
   return (
     <footer className="mx-auto w-full max-w-none border-t border-rim/45">
       <div className="grid gap-10 px-5 py-14 md:grid-cols-12 md:gap-10 md:px-10 xl:px-16">
-        <div className="grid content-start gap-3 md:col-span-3">
+        <div className="grid content-start gap-8 md:col-span-3">
           <Link href="/" className="flex w-fit items-center gap-2.5 opacity-75 transition-opacity hover:opacity-100">
             <LogoMark size={22} />
             <span className="font-brand text-sm tracking-[0.28em] text-mist">PALLAS</span>
           </Link>
+          <div className="max-w-xs">
+            <FramedImage image="hero-fresco" focus="object-[50%_45%]" caption="The offering" />
+          </div>
         </div>
         {COLUMNS.map((col) => (
           <div key={col.title} className="grid content-start gap-3 md:col-span-3">
