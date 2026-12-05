@@ -219,7 +219,7 @@ export default async function HomePage() {
       >
         <p className={`${lead} mb-10 max-w-2xl`}>
           {current.length > 0 ? `${current.map((p) => p.title).join(' and ')} ${current.length > 1 ? 'are' : 'is'} in progress.` : 'Development has not started.'}{' '}
-          {done > 0 ? `${done} of ${ROADMAP.length} phases are complete.` : `None of the ${ROADMAP.length} phases is complete yet.`}
+          {done > 0 ? `${done} of ${ROADMAP.length} phases ${done === 1 ? 'is' : 'are'} complete.` : `None of the ${ROADMAP.length} phases is complete yet.`}
         </p>
         <ol className="border-b border-rim/45">
           {ROADMAP.map((p) => (
