@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { PageHeader, Pill, Section } from '@/components/ui';
+import { ArrowRight } from 'lucide-react';
+import { LinkButton, PageHeader, Pill, Section } from '@/components/ui';
 import { WALLET_PLATFORMS, type Platform } from '@/lib/releases';
 
 export const metadata: Metadata = {
@@ -69,6 +70,20 @@ export default function WalletPage() {
           </div>
         )}
       </PageHeader>
+
+      <Section label="Try it on the devnet" id="devnet">
+        <div className="grid max-w-2xl gap-4">
+          <p className="text-mist">
+            A preview of the web wallet works today against the local devnet: create an ML-DSA-65 wallet, take PAL from the faucet and
+            send a type-0x50 transfer, all signed in your browser.
+          </p>
+          <div>
+            <LinkButton href="/wallet/try">
+              Open the devnet wallet <ArrowRight size={16} />
+            </LinkButton>
+          </div>
+        </div>
+      </Section>
 
       <Section label="Release status" id="releases">
         <div className="border-y border-rim/45">

@@ -17,6 +17,14 @@ go build -o ../bin/geth ./cmd/geth
 
 Requires Go >= 1.27 (for `crypto/mldsa`). Builds with `CGO_ENABLED=0`.
 
+## Running the devnet
+
+```sh
+bash node/start-devnet.sh   # chain 3829100, RPC on 127.0.0.1:8545, mines to the public test key
+```
+
+The devnet wallet at `/wallet/try` on the website connects to this RPC from the browser.
+
 ## Status
 
 Phase 2 in progress. See PATCHES.md for what is implemented.
