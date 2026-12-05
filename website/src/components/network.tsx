@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { AlertTriangle, CircleDashed, Unplug } from 'lucide-react';
 import type { NetworkKey } from '@/lib/config';
+import { SITE } from '@/lib/site';
 import type { BlockSummary, NetworkSnapshot, TxSummary } from '@/lib/network';
 import { formatAet, formatInt, shortHash, timeAgo } from '@/lib/format';
 import { Pill, TableWrap, td, th } from './ui';
@@ -123,13 +124,13 @@ export function BlocksTable({ blocks, net }: { blocks: BlockSummary[]; net: Netw
         {blocks.map((b) => (
           <tr key={b.hash}>
             <td className={td}>
-              <Link href={`/explorer/block/${b.number}?net=${net}`} className="font-mono text-volt hover:underline">
+              <Link href={`${SITE.explorerUrl}/block/${b.number}`} className="font-mono text-volt hover:underline">
                 {formatInt(b.number)}
               </Link>
             </td>
             <td className={td}>{timeAgo(b.timestamp)}</td>
             <td className={td}>
-              <Link href={`/explorer/address/${b.miner}?net=${net}`} className="font-mono text-mist hover:text-starlight">
+              <Link href={`${SITE.explorerUrl}/address/${b.miner}`} className="font-mono text-mist hover:text-starlight">
                 {shortHash(b.miner, 8, 6)}
               </Link>
             </td>
@@ -163,7 +164,7 @@ export function TxTable({ txs, net, symbol }: { txs: TxSummary[]; net: NetworkKe
         {txs.map((t) => (
           <tr key={t.hash}>
             <td className={td}>
-              <Link href={`/explorer/tx/${t.hash}?net=${net}`} className="font-mono text-volt hover:underline">
+              <Link href={`${SITE.explorerUrl}/tx/${t.hash}`} className="font-mono text-volt hover:underline">
                 {shortHash(t.hash)}
               </Link>
             </td>

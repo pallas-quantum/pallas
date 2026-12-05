@@ -8,7 +8,7 @@ const COLUMNS = [
     title: 'Network',
     links: [
       { href: '/network', label: 'Network status' },
-      { href: '/explorer', label: 'Explorer' },
+      { href: SITE.explorerUrl, label: 'Explorer' },
       { href: '/mining', label: 'Mining' },
       { href: '/tokenomics', label: 'Tokenomics' },
     ],

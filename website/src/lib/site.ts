@@ -6,6 +6,8 @@ export const SITE = {
   description:
     'Pallas is an independent Proof-of-Work Layer 1 with EVM compatibility and post-quantum transaction authentication using ML-DSA-65 (NIST FIPS 204).',
   url: process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'http://localhost:3000',
+  // Block explorer for the public devnet, on its own host.
+  explorerUrl: (process.env.NEXT_PUBLIC_EXPLORER_URL?.trim() || 'https://devnet.pallas.re').replace(/\/$/, ''),
   githubUrl: process.env.NEXT_PUBLIC_GITHUB_URL?.trim() || null,
   contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || null,
   // The only official social account.
@@ -17,7 +19,7 @@ export type NavItem = { href: string; label: string };
 
 export const NAV: NavItem[] = [
   { href: '/network', label: 'Network' },
-  { href: '/explorer', label: 'Explorer' },
+  { href: SITE.explorerUrl, label: 'Explorer' },
   { href: '/wallet', label: 'Wallet' },
   { href: '/mining', label: 'Mining' },
   { href: '/developers', label: 'Developers' },
