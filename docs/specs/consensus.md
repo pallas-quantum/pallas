@@ -11,7 +11,7 @@ Status: **Draft — Phase 1.** Simulator: `research/difficulty/simulate.py`.
 | Target block time | 15 s | decided |
 | Difficulty rule | ASERT, half-life 3,600 s, anchor = genesis | **proposed** (ADR-0002) |
 | Minimum difficulty | 131,072 | proposed |
-| Uncles / ommers | not allowed (`MaxUncles = 0`) | **open** (§6) |
+| Uncles / ommers | not allowed (`MaxUncles = 0`) | accepted for devnet/testnet, ADR-0009 (§6) |
 | Difficulty bomb | none | decided |
 | Future timestamp tolerance | 15 s (node rejects blocks further ahead of local clock) | proposed |
 | Finality | probabilistic; confirmation guidance in §8 | — |
@@ -63,14 +63,14 @@ The EIP-100 equilibrium is ≈ divisor/ln 2, so no integer divisor gives exactly
 
 `blockReward(h) = 10^18 >> ((h−1) / 8,409,600)` wei for `h ≥ 1`, 0 for genesis. No uncle or nephew rewards. Fee handling is in `tokenomics.md` §3.
 
-## 6. Open decision: uncles
+## 6. Uncles (ADR-0009)
 
 Ethash-era Ethereum and ETC reward uncles to reduce the advantage that well-connected large miners get from low stale rates. Pallas blocks may reach ≈1 MB (`pq-transactions.md` §9), which raises stale rates. Options:
 - **A (current proposal):** no uncles. Supply schedule stays exact, but small miners face a stale-rate disadvantage.
 - **B:** uncles counted for fork choice/difficulty, with no reward. Fairness improves partly and supply stays exact.
 - **C:** uncle rewards as in Ethereum. Best fairness, but issuance becomes variable and the supply figures change.
 
-Decide after the Phase 4 propagation benchmark.
+Decision: **A** for devnet and testnet (ADR-0009). The Phase 4 propagation benchmark measures the stale rate; above about 5 %, option B is reconsidered before the mainnet freeze.
 
 ## 7. Known PoW risks (see threat model)
 

@@ -47,7 +47,7 @@ reward(h) = 10^18 >> floor((h − 1) / 8,409,600)    for h ≥ 1   (wei)
 
 - Base fee: standard EIP-1559 update (target = gasLimit/2, max change 1/8 per block). Unit-tested.
 - Priority fee (tip): 100 % to the miner.
-- Base fee: **proposed** 70 % burned / 30 % to the miner (`baseFeeMinerShareBps = 3000`). Integer split: `minerPart = baseFeeTotal · 3000 / 10000` (floor), remainder burned. **Open — see ADR-0003.**
+- Base fee: **proposed** 70 % burned / 30 % to the miner (`baseFeeMinerShareBps = 3000`). Integer split: `minerPart = baseFeeTotal · 3000 / 10000` (floor), remainder burned. Implemented for devnet and testnet (patch 0008); the mainnet value is set at the parameter freeze — see ADR-0003.
 
 ### Illustrative model (`python research/tokenomics/fees.py`)
 

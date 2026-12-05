@@ -32,6 +32,8 @@ Proposal from the project brief: 70 % burned / 30 % to the miner.
 
 **Plan.** Implement as chain-config `baseFeeMinerShareBps` (range 0–10000). Devnet and testnet run at 3000 as proposed. Decide the mainnet value from testnet fee data and Phase 4 simulations.
 
+**Status (2026-12-05).** Implemented as patch 0008 (`pallas.BaseFeeMinerShareBps`, 3000 on every Pallas chain ID) and verified to the wei on the devnet (`reference/pq-tx/scripts/feesplit-devnet.mjs`). Decided for devnet and testnet. Owner of the mainnet value: the project owner, at the parameter freeze (Phase 5), from testnet fee data.
+
 ## ADR-0004 — Account authentication via KeyRegistry predeploy · Proposed
 
 Options: (a) address = hash(pk), no rotation; (b) new account-RLP field `authKey` (changes the state trie format and breaks tooling); (c) **ownerless predeploy contract storing `authKeyHash` per address, read by the node during validation**; (d) smart-contract wallets only (ERC-4337 style).
@@ -58,3 +60,13 @@ Known naming risks, accepted by the project owner:
 - "Pallas" is the name of a well-known elliptic curve (Pallas/Vesta, used by Zcash Halo 2 and Mina), and of a Cardano Rust library. Elliptic curves are exactly what Pallas avoids, so docs should say "Pallas network" where confusion is possible.
 - The ticker PAL has **not** been checked against token registries or exchanges. Check before any public announcement (risk R8).
 - KeyRegistry / precompile addresses (`0x…AE01`, `0x…AE02`) keep their values; they are arbitrary hex and carry no name.
+
+## ADR-0009 — Uncles: none (option A) · Accepted for devnet and testnet (2026-12-05)
+
+Blocks carry no uncles (`MaxUncles = 0`), uncles are invalid, and there are no uncle or nephew rewards (`consensus.md` §6, option A). This keeps the supply schedule exact and is what patch 0004 implements.
+
+Risk accepted: with blocks of up to about 1 MB, small or poorly connected miners lose more blocks to staleness than large ones. Gate: the Phase 4 propagation benchmark measures the stale rate on the testnet; if it is above about 5 %, option B (uncles counted for fork choice, no reward) is reconsidered before the mainnet freeze. Owner: the project owner.
+
+## ADR-0010 — Gas pricing for post-quantum data · Provisional (2026-12-05)
+
+Testnet launches with the measured values: a plain type-0x50 transfer costs 45,044 gas (signature and key bytes priced as calldata plus the authentication cost) and the `MLDSA65_VERIFY` precompile costs 4,500 gas + 6 per message word (155 µs per verification against 128 µs for `ecrecover`). Final values and the block gas limit are set from the Phase 4 throughput benchmarks before the mainnet freeze. Owner: the project owner.

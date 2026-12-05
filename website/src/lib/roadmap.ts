@@ -24,7 +24,7 @@ export const ROADMAP: Phase[] = [
       { label: 'NIST ACVP ML-DSA-65 known-answer tests passing', status: 'completed' },
       { label: 'Exact issuance calculator and fee-split model', status: 'completed' },
       { label: 'Difficulty simulation: ASERT vs EIP-100', status: 'completed' },
-      { label: 'Close open decisions: fee split, uncles, gas pricing', status: 'in-progress' },
+      { label: 'Close open decisions: fee split, uncles, gas pricing', status: 'completed' },
       { label: 'External review of the specifications', status: 'planned' },
     ],
     exitCriteria: 'Specs reviewed, open decisions listed with owners, test vectors published.',

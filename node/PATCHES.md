@@ -12,7 +12,7 @@ Fork branch: `pallas` in `node/client`.
 | 0005 | done | Type 0x50 (PallasTx, PallasSigner), only type on Pallas; binding via KeyRegistry slot; auth gas; RPC fields. First devnet transfer mined, gasUsed 45,044 | pq-transactions.md |
 | 0006 | done | KeyRegistry predeploy at 0x…AE01 in the devnet genesis (`contracts/keyregistry`, solc 0.8.28, London EVM): `rotate` with an ML-DSA proof by the new key, `freeze`. Node-side binding was already in 0005 | ADR-0004 |
 | 0007 | done | ML-DSA-65 verify precompile at 0x…AE02, Pallas chain IDs only; 4,500 gas + 6 per message word (155 µs vs 128 µs for ecrecover) | pq-transactions.md §8 |
-| 0008 | planned | Base-fee split (baseFeeMinerShareBps) | ADR-0003 |
+| 0008 | done | Base-fee split: the miner gets floor(gasUsed · baseFee · 3000 / 10000), the rest is burned (`pallas.BaseFeeMinerShareBps`) | ADR-0003 |
 
 ## Verification log
 
@@ -22,6 +22,7 @@ Fork branch: `pallas` in `node/client`.
 | 2026-12-04 | `core/types` PallasTx vs reference/pq-tx/vectors/pqtx-v1.json | decode, sender, binding and deterministic re-signing identical |
 | 2026-12-04 | Upstream tests: core/types, core/txpool/..., consensus/ethash, params/mutations, miner | pass (TestEthashCaches fails identically on unmodified upstream on Windows) |
 | 2026-12-05 | `core/vm` precompile tests (valid, flipped bit, wrong context, malformed, Pallas-only) | pass |
+| 2026-12-05 | Base-fee split on the devnet (`reference/pq-tx/scripts/feesplit-devnet.mjs`) | miner +1 PAL + tip + 30 % of the base fee, exact to the wei |
 | 2026-12-05 | Three-node devnet (`node/devnet-multinode.sh`): all three mine, 2 peers each, same block hash 3 behind the tip across 124 blocks; a transfer sent to node 3 mined and seen by all | pass. Blocks came about 1 s apart because ASERT is anchored to the genesis timestamp (a day old): testnet and mainnet genesis must carry the launch time |
 | 2026-12-05 | Key rotation end-to-end (`reference/pq-tx/scripts/rotate-devnet.mjs`) | wrong-key and corrupted proofs revert; rotation 198,405 gas; old key rejected, new key accepted |
 | 2026-12-04 | Devnet end-to-end (`reference/pq-tx/scripts/send-devnet.mjs`) | 2.5 PAL transfer mined, gasUsed 45,044; wrong chain, bad signature, unauthorised key, low gas and type-0x02 rejected |

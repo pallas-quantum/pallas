@@ -50,7 +50,7 @@ export default async function MiningPage() {
             { label: 'Initial block reward', value: '1 PAL' },
             { label: 'Halving interval', value: '8,409,600 blocks (about 4 years)' },
             { label: 'Fees to the miner', value: 'All tips and 30% of the base fee' },
-            { label: 'Uncle rewards', value: 'None (open decision)' },
+            { label: 'Uncle rewards', value: 'None (uncles are invalid)' },
           ]}
         />
       </Section>

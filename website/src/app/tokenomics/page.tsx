@@ -34,8 +34,8 @@ export default function TokenomicsPage() {
             { label: 'Block time', value: '15 s', hint: `${formatInt(BLOCKS_PER_DAY)} blocks a day` },
             { label: 'Halving interval', value: formatInt(HALVING_INTERVAL), hint: 'blocks, about 4 years' },
             { label: 'Premine', value: '0 PAL', hint: 'no ICO, team or treasury' },
-            { label: 'Base fee burned', value: '70%', hint: 'proposed, open decision' },
-            { label: 'Base fee to miner', value: '30%', hint: 'proposed, open decision' },
+            { label: 'Base fee burned', value: '70%', hint: 'devnet and testnet; mainnet set at the freeze' },
+            { label: 'Base fee to miner', value: '30%', hint: 'devnet and testnet; mainnet set at the freeze' },
           ]}
         />
       </Section>
@@ -92,7 +92,7 @@ export default function TokenomicsPage() {
             proposed 70% is burned and 30% goes to the miner.
           </p>
           <p className="text-dusk">
-            The 30% share is an open decision. It strengthens the long-term security budget, but lets a miner fill its own blocks for
+            The 30% share runs on the devnet and testnet; the mainnet value is set at the parameter freeze. It strengthens the long-term security budget, but lets a miner fill its own blocks for
             70% of the base fee instead of 100%. Testnet data will settle it.
           </p>
         </div>
