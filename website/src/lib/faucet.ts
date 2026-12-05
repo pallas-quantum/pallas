@@ -10,6 +10,8 @@ const AMOUNT = 5n * 10n ** 18n;
 const TIP = 1_000_000_000n;
 const HOUR = 3_600_000;
 
+class FaucetDry extends Error {}
+
 function seedFor(net: PublicNet): string | undefined {
   const raw = process.env[net === 'testnet' ? 'PALLAS_TESTNET_FAUCET_SEED' : 'PALLAS_DEVNET_FAUCET_SEED']?.trim().toLowerCase().replace(/^0x/, '');
   return raw && /^[0-9a-f]{128}$/.test(raw) ? raw : undefined;
@@ -28,15 +30,19 @@ export function faucetHandlers(net: PublicNet) {
       if (!seed) throw new DevnetUnavailable('faucet not configured');
       key ??= pq.keyPairFromSeed(pq.deriveKeySeed(pq.fromHex(seed), 0));
       const from = '0x' + pq.toHex(pq.addressOf(key.publicKey));
-      const [chainId, nonce, latest, balance] = await Promise.all([
+      const [chainId, nonce, minedNonce, latest, balance] = await Promise.all([
         netRpc<string>(net, 'eth_chainId'),
         netRpc<string>(net, 'eth_getTransactionCount', [from, 'pending']),
+        netRpc<string>(net, 'eth_getTransactionCount', [from, 'latest']),
         netRpc<{ baseFeePerGas?: string }>(net, 'eth_getBlockByNumber', ['latest', false]),
         netRpc<string>(net, 'eth_getBalance', [from, 'latest']),
       ]);
       if (BigInt(chainId) !== BigInt(config.chainId)) throw new Error(`${net} chain ID mismatch`);
-      if (BigInt(balance) < AMOUNT + 10n ** 17n) throw new Error(`The faucet is empty for now. The ${net} miner refills it with every block; try again in a few minutes.`);
       const baseFee = BigInt(latest.baseFeePerGas ?? 0);
+      // Payouts still waiting for a block are already spent: count them before sending another.
+      const queued = BigInt(nonce) - BigInt(minedNonce);
+      const perPayout = AMOUNT + 60_000n * (baseFee * 2n + TIP);
+      if (BigInt(balance) < (queued + 1n) * perPayout) throw new FaucetDry();
       const tx = pq.signTx(
         { chainId: BigInt(config.chainId), nonce: BigInt(nonce), maxPriorityFeePerGas: TIP, maxFeePerGas: baseFee * 2n + TIP, gasLimit: 60_000n, to: pq.fromHex(address.slice(2)), value: AMOUNT, data: new Uint8Array(0) },
         key,
@@ -64,7 +70,10 @@ export function faucetHandlers(net: PublicNet) {
       return NextResponse.json({ hash, amount: '5', symbol });
     } catch (err) {
       if (err instanceof DevnetUnavailable) return NextResponse.json({ error: 'The faucet is not available right now.' }, { status: 503 });
-      return NextResponse.json({ error: (err as Error).message }, { status: 502 });
+      if (err instanceof FaucetDry || /insufficient funds/i.test((err as Error).message)) {
+        return NextResponse.json({ error: `The faucet is refilling. Its miner adds 1 ${symbol} every block (about 15 seconds); try again in a minute or two.` }, { status: 503 });
+      }
+      return NextResponse.json({ error: 'The faucet could not send right now. Try again in a minute.' }, { status: 502 });
     }
   }
   return { POST };
