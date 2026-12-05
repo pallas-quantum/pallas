@@ -113,12 +113,16 @@ export default async function HomePage() {
           </div>
         </div>
         {/* gap-px over a rule-coloured ground gives exact 1px grid lines that meet the frame */}
-        <dl className="grid grid-cols-2 gap-px border-t border-rim/45 bg-rim/45 md:grid-cols-4">
+        {/* Carved-stone strip: Cinzel captions, Cormorant figures, diamond studs where the rules meet. */}
+        <dl className="grid grid-cols-2 gap-px border-y border-rim/45 bg-rim/45 md:grid-cols-4">
           {FACTS.map((f, i) => (
-            <div key={f.k} className={`grid gap-1 bg-void py-6 ${i % 2 === 0 ? 'pl-5 pr-4' : 'px-4'} md:px-10 xl:px-16 ${i === 0 ? 'md:pl-10 xl:pl-16' : ''}`}>
-              <dt className="text-xs text-dusk">{f.k}</dt>
-              <dd className="text-lg text-marble">{f.v}</dd>
-              <dd className="text-xs text-dusk">{f.d}</dd>
+            <div key={f.k} className={`relative grid content-start gap-2 bg-void py-8 md:py-10 ${i % 2 === 0 ? 'pl-5 pr-4' : 'px-4'} md:px-10 xl:px-16 ${i === 0 ? 'md:pl-10 xl:pl-16' : ''}`}>
+              {i > 0 && (
+                <span aria-hidden="true" className={`absolute -left-[4px] -top-[4px] h-[7px] w-[7px] rotate-45 border border-marble/40 bg-void ${i === 2 ? 'hidden md:block' : ''}`} />
+              )}
+              <dt className="font-brand text-[0.66rem] uppercase tracking-[0.3em] text-dusk">{f.k}</dt>
+              <dd className="font-display text-[1.7rem] leading-none text-marble md:text-[2.15rem]">{f.v}</dd>
+              <dd className="font-display text-[0.95rem] italic text-mist/80">{f.d}</dd>
             </div>
           ))}
         </dl>
