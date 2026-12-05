@@ -28,12 +28,22 @@ function PlatformRow({ platform }: { platform: Platform }) {
       <div className="grid content-start gap-1">
         {release ? (
           <>
-            <Pill tone="ok">
-              v{release.version}, {release.date}
+            <Pill tone={release.channel === 'devnet' ? 'aether' : 'ok'}>
+              {release.channel === 'devnet' ? 'Devnet preview' : 'Release'} v{release.version}, {release.date}
             </Pill>
-            <a href={release.url} className="w-fit text-sm text-aether hover:text-marble">
-              Download
+            <a href={release.url} className="w-fit text-sm text-aether hover:text-marble" download>
+              Download installer
             </a>
+            {release.more?.map((f) => (
+              <a key={f.url} href={f.url} className="w-fit text-sm text-aether hover:text-marble" download>
+                {f.label}
+              </a>
+            ))}
+            {release.notes.map((n) => (
+              <span key={n} className="text-xs text-dusk">
+                {n}
+              </span>
+            ))}
           </>
         ) : platform.preview ? (
           <>
@@ -49,8 +59,14 @@ function PlatformRow({ platform }: { platform: Platform }) {
       <div className="grid content-start gap-1 text-sm">
         {release ? (
           <>
-            <span className="text-xs text-dusk">SHA-256</span>
+            <span className="text-xs text-dusk">SHA-256{release.more ? ' (installer)' : ''}</span>
             <span className="break-all font-mono text-xs text-starlight">{release.sha256}</span>
+            {release.more?.map((f) => (
+              <span key={f.url} className="grid gap-1 pt-1">
+                <span className="text-xs text-dusk">SHA-256 ({f.label.toLowerCase()})</span>
+                <span className="break-all font-mono text-xs text-starlight">{f.sha256}</span>
+              </span>
+            ))}
           </>
         ) : (
           <>
@@ -64,7 +80,7 @@ function PlatformRow({ platform }: { platform: Platform }) {
 }
 
 export default function WalletPage() {
-  const anyReleased = WALLET_PLATFORMS.some((p) => p.release);
+  const anyReleased = WALLET_PLATFORMS.some((p) => p.release && p.release.channel !== 'devnet');
   return (
     <>
       <PageHeader
@@ -74,7 +90,7 @@ export default function WalletPage() {
       >
         {!anyReleased && (
           <div className="pt-2">
-            <Pill tone="caution">No wallet has been released yet. Any app offered as a Pallas wallet today is not from this project.</Pill>
+            <Pill tone="caution">No testnet or mainnet wallet has been released. Only the downloads listed on this page come from this project.</Pill>
           </div>
         )}
       </PageHeader>
@@ -100,8 +116,8 @@ export default function WalletPage() {
           ))}
         </div>
         <p className="mt-4 max-w-2xl text-sm text-dusk">
-          Each release will be listed here with its version, date and SHA-256 checksum. The web wallet comes first, with the public
-          testnet.
+          Each build is listed here with its version, date and SHA-256 checksum. Devnet previews work only on the public devnet,
+          where PAL has no value.
         </p>
       </Section>
 

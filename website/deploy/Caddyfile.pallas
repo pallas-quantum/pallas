@@ -2,7 +2,19 @@
 pallas.re {
     encode zstd gzip
     header Strict-Transport-Security "max-age=31536000"
-    reverse_proxy 127.0.0.1:3200
+
+    # Wallet builds live on the host (/opt/pallas/downloads), not in the image or the repo.
+    handle_path /downloads/* {
+        root * /opt/pallas/downloads
+        header Content-Disposition attachment
+        header X-Content-Type-Options nosniff
+        header Cache-Control "public, max-age=3600"
+        file_server
+    }
+
+    handle {
+        reverse_proxy 127.0.0.1:3200
+    }
 }
 
 www.pallas.re {
