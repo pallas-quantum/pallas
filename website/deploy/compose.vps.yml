@@ -19,5 +19,16 @@ services:
       PALLAS_EXPLORER_API: ${PALLAS_EXPLORER_API:-}
       PALLAS_CHAIN_ID: ${PALLAS_CHAIN_ID:-38291}
       PALLAS_TESTNET_CHAIN_ID: ${PALLAS_TESTNET_CHAIN_ID:-382910}
+      PALLAS_DEVNET_RPC: http://pallas-devnet:8545
+    # PALLAS_DEVNET_FAUCET_SEED lives only on the server, outside the deployed tree.
+    env_file:
+      - path: /opt/pallas/secrets/website.env
+        required: false
     ports:
       - "127.0.0.1:3200:3000"
+    networks: [default, pallas]
+
+networks:
+  pallas:
+    external: true
+    name: pallas

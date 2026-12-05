@@ -69,3 +69,21 @@ export function networkConfig(key: NetworkKey): NetworkConfig {
 export function explorerApiUrl(): string | undefined {
   return readUrl('PALLAS_EXPLORER_API');
 }
+
+// Public devnet (chain 3829100): the browser wallet reaches it only through /api/devnet/*.
+export const DEVNET_CHAIN_ID = 3829100;
+
+export function devnetRpcUrl(): string | undefined {
+  return readUrl('PALLAS_DEVNET_RPC');
+}
+
+// 64-byte hex seed of the faucet key (the devnet miner's coinbase). Server-only secret.
+export function devnetFaucetSeed(): string | undefined {
+  const seed = readEnv('PALLAS_DEVNET_FAUCET_SEED')?.toLowerCase().replace(/^0x/, '');
+  if (!seed) return undefined;
+  if (!/^[0-9a-f]{128}$/.test(seed)) {
+    console.error('[config] PALLAS_DEVNET_FAUCET_SEED must be 128 hex characters; faucet disabled');
+    return undefined;
+  }
+  return seed;
+}

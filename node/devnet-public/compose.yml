@@ -1,0 +1,19 @@
+# Public devnet on the VPS. Run by deploy.sh; ETHERBASE comes from .env next to this file.
+services:
+  devnet:
+    build: .
+    image: pallas-devnet:latest
+    container_name: pallas-devnet
+    restart: unless-stopped
+    environment:
+      ETHERBASE: ${ETHERBASE:?}
+    volumes:
+      - devnet-data:/data
+    networks: [pallas]
+    cpus: 1.0
+    mem_limit: 3g
+volumes:
+  devnet-data:
+networks:
+  pallas:
+    name: pallas

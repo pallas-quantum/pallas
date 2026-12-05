@@ -1,8 +1,8 @@
 'use client';
 
-// A browser wallet for the local Pallas devnet (chain 3829100). Keys are
+// A browser wallet for the public Pallas devnet (chain 3829100). Keys are
 // ML-DSA-65, derived from a 64-byte seed kept in this browser's storage, and
-// transactions are signed here and sent straight to the node's JSON-RPC.
+// transactions are signed here; the site's /api/devnet proxy only relays them.
 // Devnet only: it refuses to sign for any other chain.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -11,13 +11,11 @@ import * as pq from '@/lib/pqtx';
 import { formatAet } from '@/lib/format';
 
 const DEVNET_CHAIN_ID = 3829100n;
-const DEFAULT_RPC = 'http://127.0.0.1:8545';
+const RPC_URL = '/api/devnet/rpc';
 const SEED_KEY = 'pallas-devnet-seed';
-const RPC_KEY = 'pallas-devnet-rpc';
 const WEI = 10n ** 18n;
 const TIP = 1_000_000_000n; // 1 gwei
 const TRANSFER_GAS = 60_000n; // a plain type-0x50 transfer uses 45,044
-const FAUCET_AMOUNT = 5n * WEI;
 
 type Account = { seedHex: string; key: pq.KeyPair; address: string };
 type Chain = { chainId: bigint; block: bigint; balance: bigint; nonce: bigint; baseFee: bigint };
@@ -44,10 +42,6 @@ function accountFromSeed(seedHex: string): Account {
   return { seedHex, key, address: '0x' + pq.toHex(pq.addressOf(key.publicKey)) };
 }
 
-// The PUBLIC test key (seed 0x00..0x3f, index 0) is the devnet miner's coinbase; the faucet pays from it.
-let faucetKey: pq.KeyPair | null = null;
-const getFaucetKey = () => (faucetKey ??= pq.keyPairFromSeed(pq.deriveKeySeed(pq.TEST_MASTER_SEED, 0)));
-
 function parsePal(text: string): bigint | null {
   const m = text.trim().match(/^(\d+)(?:\.(\d{0,18}))?$/);
   if (!m) return null;
@@ -62,7 +56,6 @@ const input = 'w-full rounded-[3px] border border-rim-strong bg-abyss px-3 py-2 
 const panel = 'grid content-start gap-5 border border-rim bg-deep/70 p-5';
 
 export function DevnetWallet() {
-  const [rpcUrl, setRpcUrl] = useState(DEFAULT_RPC);
   const [account, setAccount] = useState<Account | null>(null);
   const [ready, setReady] = useState(false);
   const [chain, setChain] = useState<Chain | null>(null);
@@ -78,7 +71,7 @@ export function DevnetWallet() {
 
   const rpc = useCallback(
     async (method: string, params: unknown[] = []) => {
-      const res = await fetch(rpcUrl, {
+      const res = await fetch(RPC_URL, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: ++idRef.current, method, params }),
@@ -87,14 +80,12 @@ export function DevnetWallet() {
       if (body.error) throw new Error(body.error.message);
       return body.result;
     },
-    [rpcUrl],
+    [],
   );
 
-  // Restore the saved seed and RPC address after first paint (key derivation is heavy).
+  // Restore the saved seed after first paint (key derivation is heavy).
   useEffect(() => {
     const id = setTimeout(() => {
-      const savedRpc = store.get(RPC_KEY);
-      if (savedRpc) setRpcUrl(savedRpc);
       const seed = store.get(SEED_KEY);
       if (seed && /^[0-9a-f]{128}$/.test(seed)) setAccount(accountFromSeed(seed));
       setReady(true);
@@ -116,9 +107,9 @@ export function DevnetWallet() {
       setRpcError(null);
     } catch {
       setChain(null);
-      setRpcError(`No devnet node answers at ${rpcUrl}.`);
+      setRpcError('The public devnet is not reachable right now. The page retries every few seconds.');
     }
-  }, [rpc, rpcUrl, account]);
+  }, [rpc, account]);
 
   useEffect(() => {
     if (!ready) return;
@@ -175,11 +166,6 @@ export function DevnetWallet() {
     setMessage(null);
   }
 
-  function saveRpc(url: string) {
-    setRpcUrl(url);
-    store.set(RPC_KEY, url === DEFAULT_RPC ? null : url);
-  }
-
   // Sign a transfer locally and submit it. Refuses anything but the devnet chain ID.
   async function transfer(key: pq.KeyPair, from: string, toHex: string, value: bigint, label: string) {
     const chainId = BigInt(await rpc('eth_chainId'));
@@ -222,12 +208,13 @@ export function DevnetWallet() {
     setMessage(null);
     setBusy('faucet');
     try {
-      const key = getFaucetKey();
-      const from = '0x' + pq.toHex(pq.addressOf(key.publicKey));
-      await transfer(key, from, account.address, FAUCET_AMOUNT, `Faucet: received ${formatAet(FAUCET_AMOUNT)} PAL`);
-      setMessage({ ok: true, text: '5 PAL is on its way from the devnet faucet.' });
+      const res = await fetch('/api/devnet/faucet', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: account.address }) });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? 'The faucet did not answer.');
+      setActivity((list) => [{ hash: body.hash as string, label: `Faucet: received ${body.amount} PAL`, status: 'pending' as const }, ...list].slice(0, 12));
+      setMessage({ ok: true, text: '5 PAL is on its way from the devnet faucet. It arrives with the next block.' });
     } catch (err) {
-      setMessage({ ok: false, text: `Faucet: ${(err as Error).message}` });
+      setMessage({ ok: false, text: (err as Error).message });
     } finally {
       setBusy(null);
     }
@@ -237,30 +224,21 @@ export function DevnetWallet() {
 
   return (
     <div className="grid gap-5">
-      {/* Node connection */}
-      <div className={`${panel} sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end`}>
-        <label className="grid gap-1.5 text-sm text-dusk" htmlFor="dw-rpc">
-          Devnet node (JSON-RPC)
-          <input id="dw-rpc" className={input} value={rpcUrl} onChange={(e) => saveRpc(e.target.value)} spellCheck={false} />
-        </label>
-        <div className="flex items-center gap-3 text-sm">
+      {/* Network status */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border border-rim bg-deep/70 px-5 py-3 text-sm">
+        <span className="text-mist">Public devnet · chain 3829100</span>
+        <span className="flex items-center gap-3">
           {chain ? (
-            <span className={onDevnet ? 'text-ok' : 'text-fault'}>
-              {onDevnet ? `Connected · block ${chain.block}` : `Wrong chain (${chain.chainId})`}
-            </span>
+            <span className={onDevnet ? 'text-ok' : 'text-fault'}>{onDevnet ? `Connected · block ${chain.block}` : `Wrong chain (${chain.chainId})`}</span>
           ) : (
             <span className="text-dusk">{rpcError ? 'Not connected' : 'Connecting…'}</span>
           )}
-          <button onClick={refresh} className={btnGhost} aria-label="Refresh">
+          <button onClick={refresh} className="text-dusk hover:text-mist" aria-label="Refresh">
             <RefreshCw size={14} />
           </button>
-        </div>
-        {rpcError && (
-          <p className="text-sm text-mist sm:col-span-2">
-            {rpcError} Start it with <code className="font-mono text-starlight">bash node/start-devnet.sh</code> from the repository.
-          </p>
-        )}
+        </span>
       </div>
+      {rpcError && <p className="text-sm text-mist">{rpcError}</p>}
 
       {!ready ? null : !account ? (
         <div className={panel}>

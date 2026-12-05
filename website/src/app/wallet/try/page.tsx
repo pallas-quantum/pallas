@@ -4,14 +4,14 @@ import { PageHeader, Pill, Section } from '@/components/ui';
 
 export const metadata: Metadata = {
   title: 'Devnet wallet',
-  description: 'Try a Pallas wallet against a local devnet: ML-DSA-65 keys and type-0x50 transfers signed in your browser.',
+  description: 'Try a Pallas wallet on the public devnet: ML-DSA-65 keys and type-0x50 transfers signed in your browser.',
 };
 
 const STEPS = [
-  'Start the devnet node from the repository: bash node/start-devnet.sh. It mines to the public test key, which funds the faucet.',
-  'Create a wallet. The seed, key and address are made in this browser; nothing is sent anywhere but your own node.',
-  'Take 5 PAL from the faucet, then send some to a second wallet (open this page in a private window to make one).',
-];
+  'Create a wallet. The seed, key and address are made in this browser and never sent to the site.',
+  'Take 5 PAL from the faucet. It arrives with the next block, about 15 seconds.',
+  'Send some to a second wallet: open this page in a private window to make one, and paste its address.',
+]
 
 export default function DevnetWalletPage() {
   return (
@@ -19,10 +19,10 @@ export default function DevnetWalletPage() {
       <PageHeader
         eyebrow="Wallet"
         title="Devnet wallet"
-        intro="A working Pallas wallet for the local development network. Keys are ML-DSA-65 and every transfer is a type-0x50 transaction signed in your browser."
+        intro="A working Pallas wallet on the public devnet. Keys are ML-DSA-65 and every transfer is a type-0x50 transaction signed in your browser."
       >
         <div className="pt-2">
-          <Pill tone="caution">Devnet only. Devnet PAL has no value, and the seed is stored unencrypted in this browser.</Pill>
+          <Pill tone="caution">Devnet PAL has no value. The devnet is a single node run by the project and may be reset; the seed is stored unencrypted in this browser.</Pill>
         </div>
       </PageHeader>
 

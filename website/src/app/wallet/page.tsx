@@ -74,7 +74,7 @@ export default function WalletPage() {
       <Section label="Try it on the devnet" id="devnet">
         <div className="grid max-w-2xl gap-4">
           <p className="text-mist">
-            A preview of the web wallet works today against the local devnet: create an ML-DSA-65 wallet, take PAL from the faucet and
+            A preview of the web wallet works today on the public devnet: create an ML-DSA-65 wallet, take PAL from the faucet and
             send a type-0x50 transfer, all signed in your browser.
           </p>
           <div>
