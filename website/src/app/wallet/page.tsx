@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { LinkButton, PageHeader, Pill, Section } from '@/components/ui';
 import { WALLET_PLATFORMS, type Platform } from '@/lib/releases';
@@ -33,6 +34,13 @@ function PlatformRow({ platform }: { platform: Platform }) {
             <a href={release.url} className="w-fit text-sm text-aether hover:text-marble">
               Download
             </a>
+          </>
+        ) : platform.preview ? (
+          <>
+            <Pill tone="aether">{platform.preview.label}</Pill>
+            <Link href={platform.preview.href} className="w-fit text-sm text-aether hover:text-marble">
+              Try it
+            </Link>
           </>
         ) : (
           <Pill>Not released</Pill>

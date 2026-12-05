@@ -17,6 +17,8 @@ export type Platform = {
   plannedPhase: string;
   install: string[];
   release: Release | null;
+  // A working preview that is not a release (no version or checksum yet).
+  preview?: { label: string; href: string };
 };
 
 export const WALLET_PLATFORMS: Platform[] = [
@@ -27,6 +29,7 @@ export const WALLET_PLATFORMS: Platform[] = [
     plannedPhase: 'Public testnet (P3)',
     install: ['Open the official wallet URL published on this page.', 'Create a wallet and write down the recovery phrase offline.'],
     release: null,
+    preview: { label: 'Preview on the devnet', href: '/wallet/try' },
   },
   {
     id: 'extension',
