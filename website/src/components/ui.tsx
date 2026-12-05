@@ -110,8 +110,8 @@ export function PageHeader({
             draggable={false}
           />
           {/* Heavier than the home-page banners: header controls (tabs, search) must stay legible. */}
-          <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(4,6,12,0.88)_0%,rgba(4,6,12,0.62)_45%,rgba(4,6,12,0.38)_100%)]" />
-          <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_60%,#04060c_100%)]" />
+          <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(0,0,0,0.88)_0%,rgba(0,0,0,0.62)_45%,rgba(0,0,0,0.38)_100%)]" />
+          <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_60%,#000000_100%)]" />
         </>
       )}
       <div className={`grid gap-5 pb-14 pt-16 md:grid-cols-12 md:gap-10 md:pb-20 md:pt-24 ${FRAME_PAD}`}>

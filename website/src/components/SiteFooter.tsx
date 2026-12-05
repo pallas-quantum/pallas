@@ -48,8 +48,8 @@ export function SiteFooter() {
         className="absolute inset-0 -z-20 h-full w-full select-none object-cover object-[50%_62%]"
         draggable={false}
       />
-      <div className="absolute inset-0 -z-10 bg-[rgba(4,6,12,0.62)]" />
-      <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#04060c_0%,transparent_45%,rgba(4,6,12,0.55)_100%)]" />
+      <div className="absolute inset-0 -z-10 bg-[rgba(0,0,0,0.62)]" />
+      <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#000000_0%,transparent_45%,rgba(0,0,0,0.55)_100%)]" />
       <div className="grid gap-10 px-5 py-14 md:grid-cols-12 md:gap-10 md:px-10 xl:px-16">
         <div className="grid content-start gap-3 md:col-span-3">
           <Link href="/" className="flex w-fit items-center gap-2.5 opacity-75 transition-opacity hover:opacity-100">

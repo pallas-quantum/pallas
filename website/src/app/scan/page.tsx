@@ -25,7 +25,7 @@ export default async function ScanHome() {
   return (
     <div className="grid gap-6">
       <AutoRefresh seconds={8} />
-      <section className="grid gap-4 rounded-[6px] border border-rim bg-[radial-gradient(120%_140%_at_0%_0%,#131d35_0%,#080e1c_60%)] px-5 py-8 sm:px-8">
+      <section className="grid gap-4 rounded-[6px] border border-rim bg-[radial-gradient(120%_140%_at_0%_0%,#1a0909_0%,#080404_60%)] px-5 py-8 sm:px-8">
         <h1 className="font-display text-3xl text-marble sm:text-4xl">The Pallas Devnet Explorer</h1>
         <p className="max-w-2xl text-sm text-mist">Every transaction here is signed with ML-DSA-65 and verified by the node. Search a block, a transaction or an account.</p>
         <div className="max-w-3xl">

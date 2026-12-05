@@ -8,7 +8,7 @@
 const BAND = 14;
 const keyTile = (rotate: number) =>
   `url("data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${BAND}" height="${BAND}" viewBox="0 0 14 14" fill="none" stroke="#eef1fa" stroke-opacity="0.38" stroke-width="1.1" stroke-linecap="square"><g transform="rotate(${rotate} 7 7)"><path d="M0 12.5H12.5V1.5H3.5V9H9V5H6.5"/></g></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${BAND}" height="${BAND}" viewBox="0 0 14 14" fill="none" stroke="#f8f4f4" stroke-opacity="0.38" stroke-width="1.1" stroke-linecap="square"><g transform="rotate(${rotate} 7 7)"><path d="M0 12.5H12.5V1.5H3.5V9H9V5H6.5"/></g></svg>`,
   )}")`;
 const H_KEY = keyTile(0);
 const V_KEY = keyTile(90);
@@ -61,7 +61,7 @@ export function FramedImage({
               className={`absolute inset-0 h-full w-full select-none object-cover ${focus}`}
               draggable={false}
             />
-            <span aria-hidden="true" className="absolute inset-0 shadow-[inset_0_0_40px_rgba(4,6,12,0.75)]" />
+            <span aria-hidden="true" className="absolute inset-0 shadow-[inset_0_0_40px_rgba(0,0,0,0.75)]" />
           </div>
         </div>
       </div>

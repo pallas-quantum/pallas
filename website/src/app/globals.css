@@ -2,24 +2,26 @@
 
 /*
   Pallas design tokens. The site is deliberately single-theme (dark):
-  a night-sky ground, starlight text, and three accents drawn from the
-  brand: aether (violet), volt (electric blue), ion (cyan, used sparingly).
+  a black ground, warm white text and greys with a slight red bias, and
+  reds from the palette #000000 · #830000 · #BC0202 · #FF0000:
+  aether and volt are #FF0000 (accent, links), aether-deep and ion are
+  #BC0202, rim-strong is #830000.
 */
 @theme {
-  --color-void: #04060c;
-  --color-abyss: #080e1c;
-  --color-deep: #0e1629;
-  --color-shelf: #131d35;
-  --color-rim: #22304f;
-  --color-rim-strong: #34446b;
-  --color-starlight: #e8ecf8;
-  --color-marble: #eef1fa;
-  --color-mist: #a3aecb;
-  --color-dusk: #74809f;
-  --color-aether: #9b8cff;
-  --color-aether-deep: #6d5ce8;
-  --color-volt: #5b95ff;
-  --color-ion: #63e3e8;
+  --color-void: #000000;
+  --color-abyss: #080404;
+  --color-deep: #100707;
+  --color-shelf: #1a0909;
+  --color-rim: #2e1313;
+  --color-rim-strong: #830000;
+  --color-starlight: #f3eeee;
+  --color-marble: #f8f4f4;
+  --color-mist: #bba9a9;
+  --color-dusk: #8c7474;
+  --color-aether: #ff0000;
+  --color-aether-deep: #bc0202;
+  --color-volt: #ff0000;
+  --color-ion: #bc0202;
   --color-ok: #5fd49a;
   --color-caution: #f1c26a;
   --color-fault: #ff8b86;
