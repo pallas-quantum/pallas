@@ -98,6 +98,13 @@ export default function AboutPage() {
           ) : (
             <p>An official contact address has not been published yet.</p>
           )}
+          <p>
+            Official account on X:{' '}
+            <a href={SITE.x.url} className="text-aether hover:text-marble" rel="noopener noreferrer me">
+              @{SITE.x.handle}
+            </a>
+            . Any other account claiming to speak for Pallas is not from this project.
+          </p>
           <p className="text-dusk">
             Pallas has no announced team members, partners, investors, audits or exchange listings. Claims of any of these elsewhere are
             not from this project.

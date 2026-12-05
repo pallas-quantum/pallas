@@ -68,6 +68,13 @@ export function SiteFooter() {
                   </Link>
                 </li>
               ))}
+              {col.title === 'Project' && (
+                <li>
+                  <a href={SITE.x.url} className="text-sm text-dusk/90 hover:text-mist" rel="noopener noreferrer me">
+                    X (@{SITE.x.handle})
+                  </a>
+                </li>
+              )}
               {col.title === 'Project' && SITE.githubUrl && (
                 <li>
                   <a href={SITE.githubUrl} className="text-sm text-dusk/90 hover:text-mist" rel="noopener noreferrer">

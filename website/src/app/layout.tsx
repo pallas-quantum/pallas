@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     url: '/',
     images: [{ url: '/brand/og.png', width: 1200, height: 630, alt: 'Pallas' }],
   },
-  twitter: { card: 'summary_large_image', title: 'Pallas', description: SITE.description },
+  twitter: { card: 'summary_large_image', site: `@${SITE.x.handle}`, creator: `@${SITE.x.handle}`, title: 'Pallas', description: SITE.description },
   robots: { index: true, follow: true },
 };
 
