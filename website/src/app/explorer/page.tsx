@@ -33,11 +33,16 @@ export default async function ExplorerPage({ searchParams }: { searchParams: Sea
       <PageHeader
         eyebrow="Explorer"
         title="Pallas Explorer"
-        intro="Look up blocks, transactions and accounts directly from a Pallas node."
+        intro="Look up blocks, transactions and accounts directly from a Pallas node. The public devnet is live today."
       >
         <div className="grid gap-4 pt-2">
           <NetworkTabs active={net} basePath="/explorer" />
           <SearchBox net={net} />
+          {net === 'devnet' && (
+            <p className="max-w-2xl text-sm text-dusk">
+              The devnet is a preview: its PAL has no value and the chain may be reset. Testnet and mainnet appear under their own tabs once they launch.
+            </p>
+          )}
         </div>
       </PageHeader>
 

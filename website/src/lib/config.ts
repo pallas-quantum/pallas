@@ -1,8 +1,11 @@
 // Server-side network configuration, read from environment variables.
 // RPC URLs never reach the browser: only server components and route handlers import this.
 
-export type NetworkKey = 'mainnet' | 'testnet';
-export const NETWORK_KEYS: readonly NetworkKey[] = ['mainnet', 'testnet'];
+export type NetworkKey = 'mainnet' | 'testnet' | 'devnet';
+export const NETWORK_KEYS: readonly NetworkKey[] = ['devnet', 'testnet', 'mainnet'];
+
+// The only network running today; pages that pick a network default to it until testnet launches.
+export const DEFAULT_NETWORK: NetworkKey = 'devnet';
 
 export type NetworkConfig = {
   key: NetworkKey;
@@ -12,7 +15,7 @@ export type NetworkConfig = {
   rpcUrl: string | undefined;
 };
 
-const PROTOCOL_CHAIN_IDS: Record<NetworkKey, number> = { mainnet: 38291, testnet: 382910 };
+const PROTOCOL_CHAIN_IDS: Record<NetworkKey, number> = { mainnet: 38291, testnet: 382910, devnet: 3829100 };
 
 function readEnv(name: string): string | undefined {
   const value = process.env[name]?.trim();
@@ -44,7 +47,7 @@ function readChainId(name: string, fallback: number): number {
 }
 
 export function isNetworkKey(value: string | undefined | null): value is NetworkKey {
-  return value === 'mainnet' || value === 'testnet';
+  return value === 'mainnet' || value === 'testnet' || value === 'devnet';
 }
 
 export function networkConfig(key: NetworkKey): NetworkConfig {
@@ -56,6 +59,9 @@ export function networkConfig(key: NetworkKey): NetworkConfig {
       chainId: readChainId('PALLAS_CHAIN_ID', PROTOCOL_CHAIN_IDS.mainnet),
       rpcUrl: readUrl('PALLAS_MAINNET_RPC'),
     };
+  }
+  if (key === 'devnet') {
+    return { key, name: 'Devnet', symbol: 'PAL', chainId: PROTOCOL_CHAIN_IDS.devnet, rpcUrl: readUrl('PALLAS_DEVNET_RPC') };
   }
   return {
     key,
@@ -71,7 +77,7 @@ export function explorerApiUrl(): string | undefined {
 }
 
 // Public devnet (chain 3829100): the browser wallet reaches it only through /api/devnet/*.
-export const DEVNET_CHAIN_ID = 3829100;
+export const DEVNET_CHAIN_ID = PROTOCOL_CHAIN_IDS.devnet;
 
 export function devnetRpcUrl(): string | undefined {
   return readUrl('PALLAS_DEVNET_RPC');

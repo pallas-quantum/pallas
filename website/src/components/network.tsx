@@ -27,6 +27,17 @@ export function NetworkNotice({ snapshot }: { snapshot: Exclude<NetworkSnapshot,
   const { network } = snapshot;
   if (snapshot.state === 'not-launched') {
     const isMainnet = network.key === 'mainnet';
+    if (network.key === 'devnet') {
+      return (
+        <div className="grid max-w-2xl gap-3">
+          <div className="flex items-center gap-2 text-starlight">
+            <CircleDashed size={18} className="text-aether" />
+            <h3 className="font-medium">No devnet node is configured here</h3>
+          </div>
+          <p className="max-w-2xl text-sm leading-relaxed text-mist">This site has no devnet RPC set, so there is nothing to read.</p>
+        </div>
+      );
+    }
     return (
       <div className="grid max-w-2xl gap-3">
         <div className="flex items-center gap-2 text-starlight">
@@ -36,7 +47,7 @@ export function NetworkNotice({ snapshot }: { snapshot: Exclude<NetworkSnapshot,
         <p className="max-w-2xl text-sm leading-relaxed text-mist">
           {isMainnet
             ? 'Mainnet launches only after the public testnet, independent security review and a parameter freeze. Until then there are no blocks, balances or statistics to show.'
-            : 'The public testnet opens in Phase 3. A node implementing the protocol runs on a local devnet (Phase 2). Statistics appear here once a testnet node is reachable.'}
+            : 'The public testnet opens in Phase 3. Until then the protocol runs on the public devnet (chain 3829100), shown under the Devnet tab.'}
         </p>
         <p className="text-sm text-dusk">
           Planned chain ID <span className="font-mono text-mist">{network.chainId}</span> ·{' '}
@@ -74,8 +85,9 @@ export function NetworkNotice({ snapshot }: { snapshot: Exclude<NetworkSnapshot,
 
 export function NetworkTabs({ active, basePath }: { active: NetworkKey; basePath: string }) {
   const tabs: { key: NetworkKey; label: string }[] = [
-    { key: 'mainnet', label: 'Mainnet' },
+    { key: 'devnet', label: 'Devnet' },
     { key: 'testnet', label: 'Testnet' },
+    { key: 'mainnet', label: 'Mainnet' },
   ];
   return (
     <div role="tablist" aria-label="Network" className="inline-flex w-fit border border-rim/60 bg-void/60 p-0.5">

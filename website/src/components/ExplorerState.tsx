@@ -1,11 +1,12 @@
 import Link from 'next/link';
-import type { NetworkKey } from '@/lib/config';
+import { DEFAULT_NETWORK, networkConfig, type NetworkKey } from '@/lib/config';
 import type { ExplorerResult } from '@/lib/explorer';
 import { Pill } from './ui';
 
 // Non-ok explorer results rendered as explicit states, set as plain text on the grid.
 export function ExplorerState({ result, net, what }: { result: Exclude<ExplorerResult<unknown>, { status: 'ok' }>; net: NetworkKey; what: string }) {
-  const name = net === 'mainnet' ? 'Mainnet' : 'Testnet';
+  const name = networkConfig(net).name;
+  const other = net === DEFAULT_NETWORK ? null : DEFAULT_NETWORK;
   if (result.status === 'not-launched') {
     return (
       <div className="grid max-w-2xl gap-3">
@@ -19,10 +20,15 @@ export function ExplorerState({ result, net, what }: { result: Exclude<ExplorerR
       <div className="grid max-w-2xl gap-3">
         <Pill tone="caution">No such {what} on {name}</Pill>
         <p className="text-mist">
-          Check the value, or try the{' '}
-          <Link href={`?net=${net === 'mainnet' ? 'testnet' : 'mainnet'}`} className="text-aether hover:text-marble">
-            other network
-          </Link>
+          Check the value
+          {other ? (
+            <>
+              , or look it up on the{' '}
+              <Link href={`?net=${other}`} className="text-aether hover:text-marble">
+                {networkConfig(other).name.toLowerCase()}
+              </Link>
+            </>
+          ) : null}
           .
         </p>
       </div>

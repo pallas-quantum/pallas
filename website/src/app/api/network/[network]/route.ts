@@ -4,11 +4,11 @@ import { getNetworkSnapshot, serializeSnapshot } from '@/lib/network';
 
 export const dynamic = 'force-dynamic';
 
-// GET /api/network/{mainnet|testnet}: read-only snapshot backed by node RPC.
+// GET /api/network/{devnet|testnet|mainnet}: read-only snapshot backed by node RPC.
 export async function GET(_request: Request, { params }: { params: Promise<{ network: string }> }) {
   const { network } = await params;
   if (!isNetworkKey(network)) {
-    return NextResponse.json({ error: 'Unknown network. Use "mainnet" or "testnet".' }, { status: 404 });
+    return NextResponse.json({ error: 'Unknown network. Use "devnet", "testnet" or "mainnet".' }, { status: 404 });
   }
   const snapshot = await getNetworkSnapshot(network);
   return NextResponse.json(serializeSnapshot(snapshot), {

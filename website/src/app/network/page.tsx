@@ -10,7 +10,7 @@ import { networkFromParams, type SearchParams } from '@/lib/params';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Network',
-  description: 'Status, chain parameters and recent activity of Pallas mainnet and testnet, read from node RPC.',
+  description: 'Status, chain parameters and recent activity of the Pallas devnet, testnet and mainnet, read from node RPC.',
 };
 
 export default async function NetworkPage({ searchParams }: { searchParams: SearchParams }) {

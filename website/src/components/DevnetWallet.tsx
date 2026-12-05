@@ -334,7 +334,7 @@ export function DevnetWallet() {
               <li key={a.hash} className="grid gap-1 border-t border-rim/45 py-3 text-sm first:border-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-6">
                 <span className="text-starlight">{a.label}</span>
                 <span className="flex items-center gap-3 font-mono text-xs">
-                  <span className="text-dusk">{short(a.hash)}</span>
+                  <a href={`/explorer/tx/${a.hash}?net=devnet`} className="text-dusk underline decoration-rim-strong underline-offset-2 hover:text-mist">{short(a.hash)}</a>
                   <span className={a.status === 'success' ? 'text-ok' : a.status === 'failed' ? 'text-fault' : 'text-mist'}>
                     {a.status === 'pending' ? 'pending' : a.status === 'success' ? `confirmed · block ${a.block}` : 'failed'}
                   </span>
