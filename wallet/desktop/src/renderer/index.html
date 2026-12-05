@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pallas Wallet</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <span class="brand">PALLAS</span>
+      <span class="net"><span id="net-name">Public devnet · chain 3829100</span><span id="net-state" class="muted">Connecting…</span></span>
+    </header>
+    <main id="app"></main>
+    <footer class="foot">
+      <span>Devnet preview. Devnet PAL has no value. Not audited.</span>
+      <button class="link" data-site="/wallet">pallas.re/wallet</button>
+    </footer>
+    <script src="renderer.js"></script>
+  </body>
+</html>

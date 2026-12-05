@@ -1,0 +1,87 @@
+{
+  "name": "pallas-wallet-desktop",
+  "productName": "Pallas Wallet",
+  "version": "0.1.0",
+  "description": "Desktop wallet for the Pallas devnet: ML-DSA-65 keys, type-0x50 transactions",
+  "license": "Apache-2.0",
+  "author": "Pallas",
+  "homepage": "https://pallas.re/wallet",
+  "private": true,
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "typecheck": "tsc --noEmit",
+    "test": "node build.mjs && node --test test/*.test.mjs",
+    "icon": "electron scripts/render-icon.cjs",
+    "dist:win": "node build.mjs && electron scripts/render-icon.cjs && electron-builder --win nsis portable",
+    "dist:linux": "node build.mjs && electron-builder --linux AppImage deb"
+  },
+  "dependencies": {
+    "@noble/hashes": "2.4.0",
+    "@noble/post-quantum": "0.7.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  },
+  "build": {
+    "appId": "re.pallas.wallet",
+    "productName": "Pallas Wallet",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Pallas Wallet",
+      "artifactName": "pallas-wallet-${version}-windows-x64-setup.${ext}"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Finance",
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "maintainer": "Pallas"
+    },
+    "portable": {
+      "artifactName": "pallas-wallet-${version}-windows-x64-portable.${ext}"
+    },
+    "appImage": {
+      "artifactName": "pallas-wallet-${version}-linux-x86_64.${ext}"
+    },
+    "deb": {
+      "artifactName": "pallas-wallet-${version}-linux-amd64.${ext}"
+    }
+  }
+}
