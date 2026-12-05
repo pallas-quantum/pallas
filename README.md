@@ -16,6 +16,8 @@ An independent, EVM-compatible, Proof-of-Work Layer 1 with post-quantum (ML-DSA-
 | `website/` | official website: network dashboard, explorer, docs, wallet/mining pages (see `website/README.md`) |
 | `web/` | single-file in-browser PQ lab |
 
+Artwork, photographs and brand image files (the `brand/` folder and `website/public/brand/`) are not part of this repository. The site runs without them; the images are served only on pallas.re.
+
 ## Running the tests
 
 Requirements: Node.js ≥ 22, Python ≥ 3.11.

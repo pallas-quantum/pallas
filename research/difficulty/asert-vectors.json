@@ -1,0 +1,255 @@
+{
+ "source": "research/difficulty/simulate.py asert_difficulty",
+ "anchorTime": 1800000000,
+ "anchorDifficulty": "1048576",
+ "halfLife": 3600,
+ "targetBlockTime": 15,
+ "minDifficulty": 131072,
+ "cases": [
+  {
+   "parentNumber": 0,
+   "parentTime": 1800000000,
+   "difficulty": "1048576"
+  },
+  {
+   "parentNumber": 9,
+   "parentTime": 1800000150,
+   "difficulty": "1045544"
+  },
+  {
+   "parentNumber": 999,
+   "parentTime": 1800015000,
+   "difficulty": "1045544"
+  },
+  {
+   "parentNumber": 999,
+   "parentTime": 1800018600,
+   "difficulty": "522772"
+  },
+  {
+   "parentNumber": 999,
+   "parentTime": 1800011400,
+   "difficulty": "2091089"
+  },
+  {
+   "parentNumber": 4,
+   "parentTime": 1900000000,
+   "difficulty": "131072"
+  },
+  {
+   "parentNumber": 49999,
+   "parentTime": 1800000001,
+   "difficulty": "541806235306203928460758387624441966272934028729598637891497114997784"
+  },
+  {
+   "parentNumber": 1,
+   "parentTime": 1800000031,
+   "difficulty": "1045338"
+  },
+  {
+   "parentNumber": 1,
+   "parentTime": 1800000029,
+   "difficulty": "1045751"
+  },
+  {
+   "parentNumber": 679126,
+   "parentTime": 1810176776,
+   "difficulty": "7350167"
+  },
+  {
+   "parentNumber": 828004,
+   "parentTime": 1812403224,
+   "difficulty": "26818665"
+  },
+  {
+   "parentNumber": 151909,
+   "parentTime": 1802293754,
+   "difficulty": "131072"
+  },
+  {
+   "parentNumber": 197405,
+   "parentTime": 1802965040,
+   "difficulty": "488654"
+  },
+  {
+   "parentNumber": 1222195,
+   "parentTime": 1818316726,
+   "difficulty": "23723981"
+  },
+  {
+   "parentNumber": 1907787,
+   "parentTime": 1828630060,
+   "difficulty": "131072"
+  },
+  {
+   "parentNumber": 450254,
+   "parentTime": 1806736267,
+   "difficulty": "30725059"
+  },
+  {
+   "parentNumber": 180244,
+   "parentTime": 1802712079,
+   "difficulty": "207313"
+  },
+  {
+   "parentNumber": 876970,
+   "parentTime": 1813139128,
+   "difficulty": "20424870"
+  },
+  {
+   "parentNumber": 504706,
+   "parentTime": 1807556534,
+   "difficulty": "15700355"
+  },
+  {
+   "parentNumber": 1155629,
+   "parentTime": 1817342256,
+   "difficulty": "232584"
+  },
+  {
+   "parentNumber": 123963,
+   "parentTime": 1801876502,
+   "difficulty": "131072"
+  },
+  {
+   "parentNumber": 259631,
+   "parentTime": 1803889095,
+   "difficulty": "2948985"
+  },
+  {
+   "parentNumber": 1322518,
+   "parentTime": 1819855977,
+   "difficulty": "131072"
+  },
+  {
+   "parentNumber": 1987489,
+   "parentTime": 1829796389,
+   "difficulty": "22595567"
+  },
+  {
+   "parentNumber": 1210272,
+   "parentTime": 1818172454,
+   "difficulty": "131072"
+  },
+  {
+   "parentNumber": 831899,
+   "parentTime": 1812461734,
+   "difficulty": "26383319"
+  },
+  {
+   "parentNumber": 463642,
+   "parentTime": 1806937682,
+   "difficulty": "27402158"
+  },
+  {
+   "parentNumber": 1167410,
+   "parentTime": 1817499877,
+   "difficulty": "9187479"
+  },
+  {
+   "parentNumber": 607354,
+   "parentTime": 1809117778,
+   "difficulty": "248936"
+  },
+  {
+   "parentNumber": 302524,
+   "parentTime": 1804553294,
+   "difficulty": "131072"
+  },
+  {
+   "parentNumber": 247028,
+   "parentTime": 1803722835,
+   "difficulty": "131072"
+  },
+  {
+   "parentNumber": 646933,
+   "parentTime": 1809720712,
+   "difficulty": "131072"
+  },
+  {
+   "parentNumber": 1711541,
+   "parentTime": 1825664959,
+   "difficulty": "5041688"
+  },
+  {
+   "parentNumber": 216123,
+   "parentTime": 1803259960,
+   "difficulty": "131072"
+  },
+  {
+   "parentNumber": 1197902,
+   "parentTime": 1817960842,
+   "difficulty": "4607020"
+  },
+  {
+   "parentNumber": 780974,
+   "parentTime": 1811700995,
+   "difficulty": "14423040"
+  },
+  {
+   "parentNumber": 1148703,
+   "parentTime": 1817214659,
+   "difficulty": "22335766"
+  },
+  {
+   "parentNumber": 1183566,
+   "parentTime": 1817737396,
+   "difficulty": "23249175"
+  },
+  {
+   "parentNumber": 1298157,
+   "parentTime": 1819465852,
+   "difficulty": "3667288"
+  },
+  {
+   "parentNumber": 1041056,
+   "parentTime": 1815630686,
+   "difficulty": "131072"
+  },
+  {
+   "parentNumber": 896726,
+   "parentTime": 1813451477,
+   "difficulty": "936424"
+  },
+  {
+   "parentNumber": 976437,
+   "parentTime": 1814664930,
+   "difficulty": "131072"
+  },
+  {
+   "parentNumber": 1936596,
+   "parentTime": 1829058639,
+   "difficulty": "162019"
+  },
+  {
+   "parentNumber": 758293,
+   "parentTime": 1811374040,
+   "difficulty": "1122647"
+  },
+  {
+   "parentNumber": 520988,
+   "parentTime": 1807806601,
+   "difficulty": "5103326"
+  },
+  {
+   "parentNumber": 1465897,
+   "parentTime": 1821984452,
+   "difficulty": "2266118"
+  },
+  {
+   "parentNumber": 171662,
+   "parentTime": 1802592575,
+   "difficulty": "131072"
+  },
+  {
+   "parentNumber": 629668,
+   "parentTime": 1809459439,
+   "difficulty": "131072"
+  },
+  {
+   "parentNumber": 1038334,
+   "parentTime": 1815577520,
+   "difficulty": "646698"
+  }
+ ]
+}

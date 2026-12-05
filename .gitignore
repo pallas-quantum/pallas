@@ -7,3 +7,9 @@ __pycache__/
 node/client/
 node/bin/
 node/devnet/
+
+# Artwork and brand files stay out of the public repository (they are served by
+# the site and deployed from disk by website/deploy/deploy-vps.sh).
+brand/*
+!brand/README.md
+website/public/brand/
