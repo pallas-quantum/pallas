@@ -6,6 +6,9 @@ import { networkConfig } from '@/lib/config';
 import { formatDifficulty, formatHashrate, formatInt, formatUtc } from '@/lib/format';
 import { getNetworkSnapshot } from '@/lib/network';
 import { networkFromParams, type SearchParams } from '@/lib/params';
+import { NETWORKS } from '@/lib/networks';
+import { AddNetworkButton } from '@/components/AddNetwork';
+import { CopyButton } from '@/components/CopyButton';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
@@ -67,6 +70,34 @@ export default async function NetworkPage({ searchParams }: { searchParams: Sear
           </>
         )}
       </Section>
+
+      {(net === 'testnet' || net === 'devnet') && (
+        <Section label="Connect" id="connect">
+          <div className="grid max-w-3xl gap-6">
+            <KeyValueList
+              framed
+              rows={[
+                { label: 'Network name', value: NETWORKS[net].name },
+                { label: 'RPC URL', value: <span className="flex flex-wrap items-center gap-2 font-mono"><span className="break-all">{NETWORKS[net].rpcUrl}</span><CopyButton text={NETWORKS[net].rpcUrl} label="Copy RPC URL" /></span> },
+                { label: 'Chain ID', value: <span className="font-mono">{NETWORKS[net].chainId}</span> },
+                { label: 'Currency symbol', value: <span className="font-mono">{NETWORKS[net].symbol}</span> },
+                { label: 'Block explorer', value: <a href={NETWORKS[net].explorerUrl} className="font-mono text-volt hover:underline">{NETWORKS[net].explorerUrl.replace('https://', '')}</a> },
+                { label: 'Faucet', value: <a href={`${NETWORKS[net].explorerUrl}/faucet`} className="font-mono text-volt hover:underline">{`${NETWORKS[net].explorerUrl.replace('https://', '')}/faucet`}</a> },
+                ...(NETWORKS[net].genesisUrl
+                  ? [{ label: 'Genesis', value: <span className="grid gap-1"><a href={NETWORKS[net].genesisUrl!} className="text-volt hover:underline">genesis.json</a><span className="break-all font-mono text-xs text-dusk">{NETWORKS[net].genesisHash}</span></span> }]
+                  : []),
+                ...NETWORKS[net].bootnodes.map((b, i) => ({ label: i === 0 ? 'Bootnode' : '', value: <span className="break-all font-mono text-xs">{b}</span> })),
+              ]}
+            />
+            <AddNetworkButton chainId={NETWORKS[net].chainId} name={NETWORKS[net].name} symbol={NETWORKS[net].symbol} rpcUrl={NETWORKS[net].rpcUrl} explorerUrl={NETWORKS[net].explorerUrl} />
+            <p className="max-w-2xl text-sm text-mist">
+              {NETWORKS[net].note} Ethereum wallets can add the network and show balances, but cannot send: Pallas accepts only ML-DSA-65 transactions. Send with the{' '}
+              <a href={`/wallet/try?net=${net}`} className="text-volt hover:underline">web wallet</a> or the{' '}
+              <a href="/wallet#releases" className="text-volt hover:underline">Windows wallet</a>.
+            </p>
+          </div>
+        </Section>
+      )}
 
       <Section label="Parameters" id="parameters">
         <KeyValueList

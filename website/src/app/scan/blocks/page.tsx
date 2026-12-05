@@ -3,13 +3,14 @@ import { AutoRefresh } from '@/components/AutoRefresh';
 import { AddrLink, ago, BlockLink, Card, PageTitle, PAL, Pager, Table, td, gwei } from '@/components/scan/ui';
 import { formatInt } from '@/lib/format';
 import { blocksPage } from '@/lib/scan/data';
+import { scanNet } from '@/lib/scan/net';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Blocks' };
 
 export default async function BlocksPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
   const { p } = await searchParams;
-  const data = await blocksPage(Number(p) || 1);
+  const data = await blocksPage(await scanNet(), Number(p) || 1);
   return (
     <div className="grid gap-6">
       {data.page === 1 && <AutoRefresh seconds={10} />}

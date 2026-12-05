@@ -5,6 +5,7 @@ import { TxTableRows } from '@/components/scan/TxRows';
 import { AddrLink, ago, Card, PageTitle, PAL, Rows, utc, gwei } from '@/components/scan/ui';
 import { formatDifficulty, formatInt } from '@/lib/format';
 import { getBlock } from '@/lib/scan/data';
+import { scanNet } from '@/lib/scan/net';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function BlockPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const data = await getBlock(id);
+  const data = await getBlock(await scanNet(), id);
   if (!data) notFound();
   const { block: b, head, txs, extra } = data;
   const nav = 'rounded-[4px] border border-rim-strong px-2 py-0.5 text-xs text-mist hover:border-mist hover:text-starlight';

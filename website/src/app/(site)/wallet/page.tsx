@@ -90,7 +90,7 @@ export default function WalletPage() {
       >
         {!anyReleased && (
           <div className="pt-2">
-            <Pill tone="caution">No testnet or mainnet wallet has been released. Only the downloads listed on this page come from this project.</Pill>
+            <Pill tone="caution">No mainnet wallet has been released; the builds below are testnet and devnet previews. Only the downloads listed on this page come from this project.</Pill>
           </div>
         )}
       </PageHeader>

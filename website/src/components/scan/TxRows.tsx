@@ -7,7 +7,7 @@ const plain = (a: string) => <span className="font-mono text-mist" title={a}>{`$
 // With `self`, rows show IN / OUT relative to that address.
 export function TxTableRows({ rows, self }: { rows: TxRow[]; self?: string }) {
   return (
-    <Table head={['Transaction hash', 'Method', 'Block', 'Age', 'From', '', 'To', 'Value', 'Fee (PAL)']} empty="No transactions yet.">
+    <Table head={['Transaction hash', 'Method', 'Block', 'Age', 'From', '', 'To', 'Value', 'Fee']} empty="No transactions yet.">
       {rows.map((t) => {
         const dir = self ? (t.from === self && (t.to === self || t.created === self) ? 'SELF' : t.from === self ? 'OUT' : 'IN') : null;
         const tone = dir === 'OUT' ? 'border-caution/40 text-caution' : dir === 'IN' ? 'border-ok/40 text-ok' : 'border-rim-strong text-mist';
@@ -32,7 +32,7 @@ export function TxTableRows({ rows, self }: { rows: TxRow[]; self?: string }) {
               {t.to ? t.to === self ? plain(t.to) : <AddrLink address={t.to} /> : t.created ? <AddrLink address={t.created} label="Contract creation" /> : '—'}
             </td>
             <td className={`${td} font-mono text-starlight`}>{PAL(t.value, 6)}</td>
-            <td className={`${td} text-right font-mono text-dusk`}>{PAL(t.fee, 8).replace(' PAL', '')}</td>
+            <td className={`${td} text-right font-mono text-dusk`}>{PAL(t.fee, 8).split(' ')[0]}</td>
           </tr>
         );
       })}

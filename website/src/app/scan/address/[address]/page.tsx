@@ -6,6 +6,7 @@ import { TxTableRows } from '@/components/scan/TxRows';
 import { ago, BlockLink, Card, PageTitle, PAL, Pager, Rows, Table, td, TxLink } from '@/components/scan/ui';
 import { formatInt } from '@/lib/format';
 import { getAddress } from '@/lib/scan/data';
+import { scanNet } from '@/lib/scan/net';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +25,7 @@ export default async function AddressPage({ params, searchParams }: { params: Pr
   const { address } = await params;
   const { tab = 'txs', p } = await searchParams;
   if (!/^0x[0-9a-f]{40}$/i.test(address)) notFound();
-  const a = await getAddress(address, tab, Number(p) || 1);
+  const a = await getAddress(await scanNet(), address, tab, Number(p) || 1);
   const isContract = a.codeBytes > 0;
   const key = KEY_TEXT[a.keyStatus];
   const tabCls = (on: boolean) =>

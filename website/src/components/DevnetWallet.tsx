@@ -1,19 +1,22 @@
 'use client';
 
-// A browser wallet for the public Pallas devnet (chain 3829100). Keys are
+// A browser wallet for the public Pallas testnet (382910) and devnet (3829100). Keys are
 // ML-DSA-65, derived from a 64-byte seed kept in this browser's storage, and
-// transactions are signed here; the site's /api/devnet proxy only relays them.
-// Devnet only: it refuses to sign for any other chain.
+// transactions are signed here; the site's /api/<net> proxy only relays them.
+// It refuses to sign when the node reports a chain other than the one selected.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Droplets, KeyRound, RefreshCw, Send } from 'lucide-react';
 import * as pq from '@/lib/pqtx';
 import { formatAet } from '@/lib/format';
 import { SITE } from '@/lib/site';
+import { NETWORKS } from '@/lib/networks';
 
-const DEVNET_CHAIN_ID = 3829100n;
-const RPC_URL = '/api/devnet/rpc';
-const EXPLORER = SITE.explorerUrl;
+type Net = 'testnet' | 'devnet';
+const NETS: Record<Net, { label: string; chainId: bigint; symbol: string; explorer: string }> = {
+  testnet: { label: 'Public testnet', chainId: BigInt(NETWORKS.testnet.chainId), symbol: NETWORKS.testnet.symbol, explorer: NETWORKS.testnet.explorerUrl },
+  devnet: { label: 'Public devnet', chainId: BigInt(NETWORKS.devnet.chainId), symbol: NETWORKS.devnet.symbol, explorer: SITE.explorerUrl },
+};
 const SEED_KEY = 'pallas-devnet-seed';
 const WEI = 10n ** 18n;
 const TIP = 1_000_000_000n; // 1 gwei
@@ -57,7 +60,9 @@ const btnGhost = `${btn} border border-rim-strong text-starlight hover:border-mi
 const input = 'w-full rounded-[3px] border border-rim-strong bg-abyss px-3 py-2 font-mono text-sm text-starlight placeholder:text-dusk focus:border-mist focus:outline-none';
 const panel = 'grid content-start gap-5 border border-rim bg-deep/70 p-5';
 
-export function DevnetWallet() {
+export function DevnetWallet({ initialNet = 'testnet' }: { initialNet?: Net }) {
+  const [net, setNet] = useState<Net>(initialNet);
+  const cfg = NETS[net];
   const [account, setAccount] = useState<Account | null>(null);
   const [ready, setReady] = useState(false);
   const [chain, setChain] = useState<Chain | null>(null);
@@ -73,7 +78,7 @@ export function DevnetWallet() {
 
   const rpc = useCallback(
     async (method: string, params: unknown[] = []) => {
-      const res = await fetch(RPC_URL, {
+      const res = await fetch(`/api/${net}/rpc`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: ++idRef.current, method, params }),
@@ -82,7 +87,7 @@ export function DevnetWallet() {
       if (body.error) throw new Error(body.error.message);
       return body.result;
     },
-    [],
+    [net],
   );
 
   // Restore the saved seed after first paint (key derivation is heavy).
@@ -109,7 +114,7 @@ export function DevnetWallet() {
       setRpcError(null);
     } catch {
       setChain(null);
-      setRpcError('The public devnet is not reachable right now. The page retries every few seconds.');
+      setRpcError(`The public ${net} is not reachable right now. The page retries every few seconds.`);
     }
   }, [rpc, account]);
 
@@ -137,6 +142,19 @@ export function DevnetWallet() {
     }, 3000);
     return () => clearInterval(id);
   }, [activity, rpc, refresh]);
+
+  function switchNet(n: Net) {
+    if (n === net) return;
+    setNet(n);
+    setChain(null);
+    setActivity([]);
+    setMessage(null);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('net', n);
+      window.history.replaceState(null, '', url);
+    } catch {}
+  }
 
   function createWallet() {
     const seedHex = pq.toHex(crypto.getRandomValues(new Uint8Array(64)));
@@ -168,10 +186,10 @@ export function DevnetWallet() {
     setMessage(null);
   }
 
-  // Sign a transfer locally and submit it. Refuses anything but the devnet chain ID.
+  // Sign a transfer locally and submit it. Refuses anything but the selected chain ID.
   async function transfer(key: pq.KeyPair, from: string, toHex: string, value: bigint, label: string) {
     const chainId = BigInt(await rpc('eth_chainId'));
-    if (chainId !== DEVNET_CHAIN_ID) throw new Error(`The node reports chain ${chainId}, not the devnet (${DEVNET_CHAIN_ID}). Nothing was signed.`);
+    if (chainId !== cfg.chainId) throw new Error(`The node reports chain ${chainId}, not the ${net} (${cfg.chainId}). Nothing was signed.`);
     const [nonce, latest] = await Promise.all([rpc('eth_getTransactionCount', [from, 'pending']), rpc('eth_getBlockByNumber', ['latest', false])]);
     const baseFee = BigInt(latest.baseFeePerGas ?? 0);
     const tx = pq.signTx(
@@ -189,12 +207,12 @@ export function DevnetWallet() {
     const recipient = to.trim();
     const value = parsePal(amount);
     if (!/^0x[0-9a-fA-F]{40}$/.test(recipient)) return setMessage({ ok: false, text: 'The recipient must be a 0x address of 40 hex characters.' });
-    if (value === null || value === 0n) return setMessage({ ok: false, text: 'Enter an amount in PAL, for example 1.5.' });
+    if (value === null || value === 0n) return setMessage({ ok: false, text: `Enter an amount in ${cfg.symbol}, for example 1.5.` });
     const maxCost = value + TRANSFER_GAS * (chain.baseFee * 2n + TIP);
-    if (maxCost > chain.balance) return setMessage({ ok: false, text: 'Not enough PAL for the amount plus the network fee.' });
+    if (maxCost > chain.balance) return setMessage({ ok: false, text: `Not enough ${cfg.symbol} for the amount plus the network fee.` });
     setBusy('send');
     try {
-      const hash = await transfer(account.key, account.address, recipient.toLowerCase(), value, `Sent ${formatAet(value)} PAL to ${short(recipient)}`);
+      const hash = await transfer(account.key, account.address, recipient.toLowerCase(), value, `Sent ${formatAet(value)} ${cfg.symbol} to ${short(recipient)}`);
       setMessage({ ok: true, text: `Submitted ${short(hash)}. It confirms in the next mined block.` });
       setAmount('');
       refresh();
@@ -210,11 +228,11 @@ export function DevnetWallet() {
     setMessage(null);
     setBusy('faucet');
     try {
-      const res = await fetch('/api/devnet/faucet', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: account.address }) });
+      const res = await fetch(`/api/${net}/faucet`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: account.address }) });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? 'The faucet did not answer.');
-      setActivity((list) => [{ hash: body.hash as string, label: `Faucet: received ${body.amount} PAL`, status: 'pending' as const }, ...list].slice(0, 12));
-      setMessage({ ok: true, text: '5 PAL is on its way from the devnet faucet. It arrives with the next block.' });
+      setActivity((list) => [{ hash: body.hash as string, label: `Faucet: received ${body.amount} ${cfg.symbol}`, status: 'pending' as const }, ...list].slice(0, 12));
+      setMessage({ ok: true, text: `5 ${cfg.symbol} is on its way from the ${net} faucet. It arrives with the next block.` });
     } catch (err) {
       setMessage({ ok: false, text: (err as Error).message });
     } finally {
@@ -222,13 +240,30 @@ export function DevnetWallet() {
     }
   }
 
-  const onDevnet = chain?.chainId === DEVNET_CHAIN_ID;
+  const onDevnet = chain?.chainId === cfg.chainId;
 
   return (
     <div className="grid gap-5">
       {/* Network status */}
       <div className="flex flex-wrap items-center justify-between gap-3 border border-rim bg-deep/70 px-5 py-3 text-sm">
-        <span className="text-mist">Public devnet · chain 3829100</span>
+        <span className="flex flex-wrap items-center gap-3">
+          <span role="tablist" aria-label="Network" className="inline-flex border border-rim/60 p-0.5">
+            {(['testnet', 'devnet'] as Net[]).map((n) => (
+              <button
+                key={n}
+                role="tab"
+                aria-selected={net === n}
+                onClick={() => switchNet(n)}
+                className="px-3 py-1 text-xs capitalize text-dusk hover:text-starlight aria-selected:bg-shelf aria-selected:text-marble"
+              >
+                {n}
+              </button>
+            ))}
+          </span>
+          <span className="text-mist">
+            {cfg.label} · chain {cfg.chainId.toString()}
+          </span>
+        </span>
         <span className="flex items-center gap-3">
           {chain ? (
             <span className={onDevnet ? 'text-ok' : 'text-fault'}>{onDevnet ? `Connected · block ${chain.block}` : `Wrong chain (${chain.chainId})`}</span>
@@ -245,7 +280,7 @@ export function DevnetWallet() {
       {!ready ? null : !account ? (
         <div className={panel}>
           <h3 className="flex items-center gap-2 font-medium text-starlight">
-            <KeyRound size={18} /> Create or restore a devnet wallet
+            <KeyRound size={18} /> Create or restore a Pallas wallet
           </h3>
           <p className="max-w-2xl text-sm text-mist">
             A new wallet is a random 64-byte seed. The ML-DSA-65 key and address are derived from it in this browser, and the seed is saved in this browser only.
@@ -272,14 +307,14 @@ export function DevnetWallet() {
           {/* Account */}
           <div className={panel}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="font-medium text-starlight">Your devnet account</h3>
+              <h3 className="font-medium text-starlight">Your {net} account</h3>
               <button onClick={forgetWallet} className="text-xs text-dusk hover:text-mist">
                 Remove from this browser
               </button>
             </div>
             <div className="grid gap-1">
               <span className="text-xs text-dusk">Balance</span>
-              <span className="font-display text-4xl text-marble">{chain ? formatAet(chain.balance) : '—'} PAL</span>
+              <span className="font-display text-4xl text-marble">{chain ? formatAet(chain.balance) : '—'} {cfg.symbol}</span>
             </div>
             <div className="grid gap-1">
               <span className="text-xs text-dusk">Address</span>
@@ -287,7 +322,7 @@ export function DevnetWallet() {
             </div>
             <div className="flex flex-wrap gap-2">
               <button onClick={onFaucet} disabled={!onDevnet || busy !== null} className={btnGhost}>
-                <Droplets size={14} /> {busy === 'faucet' ? 'Signing…' : 'Get 5 PAL from the faucet'}
+                <Droplets size={14} /> {busy === 'faucet' ? 'Signing…' : `Get 5 ${cfg.symbol} from the faucet`}
               </button>
               <button onClick={() => setShowSeed((s) => !s)} className={btnGhost}>
                 {showSeed ? 'Hide recovery seed' : 'Show recovery seed'}
@@ -295,7 +330,7 @@ export function DevnetWallet() {
             </div>
             {showSeed && (
               <div className="grid gap-1 border border-rim-strong p-3">
-                <span className="text-xs text-dusk">Recovery seed. Anyone with it controls this devnet account.</span>
+                <span className="text-xs text-dusk">Recovery seed. Anyone with it controls this account on every Pallas network.</span>
                 <span className="break-all font-mono text-xs text-starlight">{account.seedHex}</span>
               </div>
             )}
@@ -304,18 +339,18 @@ export function DevnetWallet() {
           {/* Send */}
           <div className={panel}>
             <h3 className="flex items-center gap-2 font-medium text-starlight">
-              <Send size={16} /> Send PAL
+              <Send size={16} /> Send {cfg.symbol}
             </h3>
             <label className="grid gap-1.5 text-sm text-dusk" htmlFor="dw-to">
               Recipient
               <input id="dw-to" className={input} value={to} onChange={(e) => setTo(e.target.value)} placeholder="0x…" spellCheck={false} />
             </label>
             <label className="grid gap-1.5 text-sm text-dusk" htmlFor="dw-amount">
-              Amount (PAL)
+              Amount ({cfg.symbol})
               <input id="dw-amount" className={input} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="1.5" inputMode="decimal" />
             </label>
             <p className="text-xs text-dusk">
-              Signed here with ML-DSA-65 as a type-0x50 transaction (about 5.3 KB). Network fee: up to {chain ? formatAet(TRANSFER_GAS * (chain.baseFee * 2n + TIP), 8) : '—'} PAL.
+              Signed here with ML-DSA-65 as a type-0x50 transaction (about 5.3 KB). Network fee: up to {chain ? formatAet(TRANSFER_GAS * (chain.baseFee * 2n + TIP), 8) : '—'} {cfg.symbol}.
             </p>
             <div>
               <button onClick={onSend} disabled={!onDevnet || busy !== null} className={btnPrimary}>
@@ -336,7 +371,7 @@ export function DevnetWallet() {
               <li key={a.hash} className="grid gap-1 border-t border-rim/45 py-3 text-sm first:border-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-6">
                 <span className="text-starlight">{a.label}</span>
                 <span className="flex items-center gap-3 font-mono text-xs">
-                  <a href={`${EXPLORER}/tx/${a.hash}`} className="text-dusk underline decoration-rim-strong underline-offset-2 hover:text-mist">{short(a.hash)}</a>
+                  <a href={`${cfg.explorer}/tx/${a.hash}`} className="text-dusk underline decoration-rim-strong underline-offset-2 hover:text-mist">{short(a.hash)}</a>
                   <span className={a.status === 'success' ? 'text-ok' : a.status === 'failed' ? 'text-fault' : 'text-mist'}>
                     {a.status === 'pending' ? 'pending' : a.status === 'success' ? `confirmed · block ${a.block}` : 'failed'}
                   </span>

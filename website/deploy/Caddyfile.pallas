@@ -17,8 +17,8 @@ pallas.re {
     }
 }
 
-# Devnet block explorer: same app, which rewrites this host into /scan.
-devnet.pallas.re {
+# Block explorers and public RPC (/rpc): same app, which rewrites these hosts into /scan.
+devnet.pallas.re, testnet.pallas.re {
     encode zstd gzip
     header Strict-Transport-Security "max-age=31536000"
     reverse_proxy 127.0.0.1:3200

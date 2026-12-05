@@ -6,7 +6,11 @@ import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { formatAet, formatInt, shortHash } from '@/lib/format';
 
-export const PAL = (wei: bigint, decimals = 6) => `${formatAet(wei, decimals)} PAL`;
+import { knownLabel } from '@/lib/scan/known';
+import { requestScope } from '@/lib/scan/net';
+
+// Amount in the network's coin (PAL on the devnet, tPAL on the testnet).
+export const PAL = (wei: bigint, decimals = 6) => `${formatAet(wei, decimals)} ${requestScope().symbol}`;
 
 export function gwei(wei: bigint | null): string {
   if (wei === null) return '—';
@@ -87,15 +91,8 @@ export function Rows({ rows }: { rows: (Row | null | false | undefined | '')[] }
   );
 }
 
-// Addresses everyone on the devnet will run into.
-export const KNOWN: Record<string, string> = {
-  '0x000000000000000000000000000000000000ae01': 'KeyRegistry',
-  '0x000000000000000000000000000000000000ae02': 'ML-DSA-65 verify',
-  '0x6960a65388355d63606530b54ec8b3f6052b01d9': 'Devnet miner & faucet',
-};
-
 export function AddrLink({ address, label, full = false }: { address: string; label?: string | null; full?: boolean }) {
-  const known = KNOWN[address.toLowerCase()];
+  const known = knownLabel(requestScope().net, address);
   return (
     <Link href={`/address/${address}`} className="font-mono text-volt hover:text-marble" title={address}>
       {label ?? (known && !full ? known : full ? address : shortHash(address, 8, 6))}

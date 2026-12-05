@@ -87,7 +87,7 @@ export function SiteFooter() {
         ))}
       </div>
       <div className="grid gap-2 border-t border-rim/45 px-5 py-5 text-xs text-dusk/80 md:grid-cols-12 md:gap-10 md:px-10 xl:px-16">
-        <p className="md:col-span-6">{SITE.phase}. The devnet is a preview; no testnet or mainnet is live, and nothing has been audited.</p>
+        <p className="md:col-span-6">{SITE.phase}. The testnet and devnet are previews; mainnet is not live, and nothing has been audited.</p>
         <p className="md:col-span-6 md:text-right">Post-quantum signatures, not a claim of quantum-proof security.</p>
       </div>
     </footer>

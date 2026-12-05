@@ -3,7 +3,9 @@
 // code, raw post-quantum key and signature, KeyRegistry state).
 
 import { keccak_256 } from '@noble/hashes/sha3.js';
-import { devnetRpcUrl } from '../config';
+import { networkConfig } from '../config';
+import type { PublicNet } from '../devnet';
+import { knownLabel } from './known';
 import { cumulativeIssuance } from '../emission';
 import { hexToBigInt, hexToNumber } from '../format';
 import { rpcBatch, rpcCall } from '../rpc';
@@ -13,11 +15,10 @@ export type { BlockRow, TxRow };
 export { KEY_REGISTRY, MLDSA_PRECOMPILE };
 
 export const PAGE_SIZE = 25;
-const DEVNET_MINER = '0x6960a65388355d63606530b54ec8b3f6052b01d9';
 
-export async function overview() {
-  await ensureIndex();
-  const s = indexState();
+export async function overview(net: PublicNet) {
+  await ensureIndex(net);
+  const s = indexState(net);
   const head = s.blocks[s.blocks.length - 1] ?? null;
   const window = s.blocks.slice(-100);
   const avgBlockTime = window.length > 1 ? (window[window.length - 1]!.timestamp - window[0]!.timestamp) / (window.length - 1) : null;
@@ -35,15 +36,15 @@ export async function overview() {
     addresses: addresses.size,
     latestBlocks: s.blocks.slice(-8).reverse(),
     latestTxs: s.txs.slice(-8).reverse(),
-    daily: dailySeries(14),
+    daily: dailySeries(net, 14),
     error: s.lastError,
     ready: s.genesisHash !== null,
   };
 }
 
 // Transactions and blocks per UTC day for the last `days` days, oldest first.
-function dailySeries(days: number) {
-  const s = indexState();
+function dailySeries(net: PublicNet, days: number) {
+  const s = indexState(net);
   const today = Math.floor(Date.now() / 86400000);
   const out = Array.from({ length: days }, (_, i) => ({ day: today - days + 1 + i, txs: 0, blocks: 0 }));
   const first = out[0]!.day;
@@ -65,9 +66,9 @@ const page = <T>(rows: T[], p: number) => {
   return { rows: rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE), page: current, pages, total: rows.length };
 };
 
-export async function blocksPage(p: number) {
-  await ensureIndex();
-  const s = indexState();
+export async function blocksPage(net: PublicNet, p: number) {
+  await ensureIndex(net);
+  const s = indexState(net);
   const pages = Math.max(1, Math.ceil(s.blocks.length / PAGE_SIZE));
   const current = Math.min(Math.max(1, p), pages);
   const top = s.blocks.length - (current - 1) * PAGE_SIZE;
@@ -75,16 +76,16 @@ export async function blocksPage(p: number) {
   return { rows, page: current, pages, total: s.blocks.length };
 }
 
-export async function txsPage(p: number, block?: number) {
-  await ensureIndex();
-  const s = indexState();
+export async function txsPage(net: PublicNet, p: number, block?: number) {
+  await ensureIndex(net);
+  const s = indexState(net);
   const rows = block === undefined ? [...s.txs].reverse() : s.txs.filter((t) => t.block === block);
   return page(rows, p);
 }
 
-export async function minersPage() {
-  await ensureIndex();
-  const s = indexState();
+export async function minersPage(net: PublicNet) {
+  await ensureIndex(net);
+  const s = indexState(net);
   const recent = s.blocks.slice(-1000);
   const counts = new Map<string, { blocks: number; reward: bigint; last: number }>();
   for (const b of recent) {
@@ -100,18 +101,18 @@ export async function minersPage() {
   };
 }
 
-export async function getBlock(id: string) {
-  await ensureIndex();
-  const s = indexState();
+export async function getBlock(net: PublicNet, id: string) {
+  await ensureIndex(net);
+  const s = indexState(net);
   let block: BlockRow | undefined;
   if (/^\d+$/.test(id)) block = s.blocks[Number(id)];
   else if (/^0x[0-9a-f]{64}$/i.test(id)) block = s.blocks.find((b) => b.hash === id.toLowerCase());
   if (!block) return null;
-  return { block, head: s.blocks.length - 1, txs: s.txs.filter((t) => t.block === block!.number), extra: await blockExtra(block.number) };
+  return { block, head: s.blocks.length - 1, txs: s.txs.filter((t) => t.block === block!.number), extra: await blockExtra(net, block.number) };
 }
 
-async function blockExtra(n: number) {
-  const url = devnetRpcUrl();
+async function blockExtra(net: PublicNet, n: number) {
+  const url = networkConfig(net).rpcUrl;
   if (!url) return null;
   try {
     const raw = await rpcCall<Record<string, unknown> | null>(url, 'eth_getBlockByNumber', ['0x' + n.toString(16), false]);
@@ -121,11 +122,11 @@ async function blockExtra(n: number) {
   }
 }
 
-export async function getTx(hash: string) {
-  await ensureIndex();
-  const s = indexState();
+export async function getTx(net: PublicNet, hash: string) {
+  await ensureIndex(net);
+  const s = indexState(net);
   const row = s.txByHash.get(hash.toLowerCase());
-  const url = devnetRpcUrl();
+  const url = networkConfig(net).rpcUrl;
   let raw: Record<string, unknown> | null = null;
   if (url) {
     try {
@@ -162,10 +163,10 @@ function authKeySlot(address: string) {
 
 export type KeyStatus = 'original' | 'rotated' | 'frozen';
 
-export async function getAddress(address: string, tab: string, p: number) {
-  await ensureIndex();
+export async function getAddress(net: PublicNet, address: string, tab: string, p: number) {
+  await ensureIndex(net);
   const addr = address.toLowerCase();
-  const url = devnetRpcUrl();
+  const url = networkConfig(net).rpcUrl;
   let balance = 0n, nonce = 0, codeBytes = 0, keyStatus: KeyStatus = 'original', authKey: string | null = null, rotations = 0;
   if (url) {
     const [bal, n, code, auth] = await rpcBatch(url, [
@@ -184,15 +185,11 @@ export async function getAddress(address: string, tab: string, p: number) {
       keyStatus = 'rotated';
       authKey = a;
     }
-    rotations = txsOf(addr).filter((t) => t.from === addr && t.to === KEY_REGISTRY && t.method === 'Rotate key' && t.status === 'success').length;
+    rotations = txsOf(net, addr).filter((t) => t.from === addr && t.to === KEY_REGISTRY && t.method === 'Rotate key' && t.status === 'success').length;
   }
-  const txs = txsOf(addr);
-  const mined = blocksMinedBy(addr);
-  const label =
-    addr === KEY_REGISTRY ? 'KeyRegistry (system contract)'
-    : addr === MLDSA_PRECOMPILE ? 'ML-DSA-65 verify (precompile)'
-    : addr === DEVNET_MINER ? 'Devnet miner & faucet'
-    : null;
+  const txs = txsOf(net, addr);
+  const mined = blocksMinedBy(net, addr);
+  const label = addr === KEY_REGISTRY ? 'KeyRegistry (system contract)' : addr === MLDSA_PRECOMPILE ? 'ML-DSA-65 verify (precompile)' : knownLabel(net, addr);
   const firstSeen = txs.length ? txs[txs.length - 1]! : null;
   return {
     address: addr,
@@ -212,12 +209,12 @@ export async function getAddress(address: string, tab: string, p: number) {
   };
 }
 
-export async function resolveHash(hash: string): Promise<'tx' | 'block' | null> {
-  await ensureIndex();
-  const s = indexState();
+export async function resolveHash(net: PublicNet, hash: string): Promise<'tx' | 'block' | null> {
+  await ensureIndex(net);
+  const s = indexState(net);
   const h = hash.toLowerCase();
   if (s.txByHash.has(h)) return 'tx';
   if (s.blocks.some((b) => b.hash === h)) return 'block';
-  const t = await getTx(h);
+  const t = await getTx(net, h);
   return t ? 'tx' : null;
 }

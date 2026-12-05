@@ -12,7 +12,7 @@ export const SITE = {
   contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || null,
   // The only official social account.
   x: { handle: 'pallasquantum', url: 'https://x.com/pallasquantum' },
-  phase: 'Phases 1–2 · Protocol research and a devnet',
+  phase: 'Phase 3 · Public testnet',
 } as const;
 
 export type NavItem = { href: string; label: string };

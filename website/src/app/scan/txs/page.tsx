@@ -4,6 +4,7 @@ import { TxTableRows } from '@/components/scan/TxRows';
 import { Card, PageTitle, Pager } from '@/components/scan/ui';
 import { formatInt } from '@/lib/format';
 import { txsPage } from '@/lib/scan/data';
+import { scanNet } from '@/lib/scan/net';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Transactions' };
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: 'Transactions' };
 export default async function TxsPage({ searchParams }: { searchParams: Promise<{ p?: string; block?: string }> }) {
   const { p, block } = await searchParams;
   const b = block && /^\d+$/.test(block) ? Number(block) : undefined;
-  const data = await txsPage(Number(p) || 1, b);
+  const data = await txsPage(await scanNet(), Number(p) || 1, b);
   return (
     <div className="grid gap-6">
       {data.page === 1 && b === undefined && <AutoRefresh seconds={10} />}

@@ -1,28 +1,45 @@
-// Server-side access to the public devnet node, shared by the RPC proxy and the faucet.
-import { devnetRpcUrl } from './config';
+// Server-side access to the public networks this site runs (devnet and testnet),
+// shared by the public RPC proxies, the faucets and the explorer.
+
+import { networkConfig, type NetworkKey } from './config';
+
+export type PublicNet = Extract<NetworkKey, 'devnet' | 'testnet'>;
+export const PUBLIC_NETS: readonly PublicNet[] = ['devnet', 'testnet'];
+export const isPublicNet = (v: unknown): v is PublicNet => v === 'devnet' || v === 'testnet';
 
 export class DevnetUnavailable extends Error {}
 
 let id = 0;
-export async function devnetRpc<T = unknown>(method: string, params: unknown[] = []): Promise<T> {
-  const url = devnetRpcUrl();
-  if (!url) throw new DevnetUnavailable('devnet RPC not configured');
+async function post(net: PublicNet, body: unknown, timeoutMs = 8000): Promise<unknown> {
+  const url = networkConfig(net).rpcUrl;
+  if (!url) throw new DevnetUnavailable(`${net} RPC not configured`);
   let res: Response;
   try {
     res = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }),
+      body: JSON.stringify(body),
       cache: 'no-store',
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
-    throw new DevnetUnavailable('devnet node not reachable');
+    throw new DevnetUnavailable(`${net} node not reachable`);
   }
-  const body = await res.json();
+  return res.json();
+}
+
+export async function netRpc<T = unknown>(net: PublicNet, method: string, params: unknown[] = []): Promise<T> {
+  const body = (await post(net, { jsonrpc: '2.0', id: ++id, method, params })) as { result?: T; error?: { message: string } };
   if (body.error) throw new Error(body.error.message);
   return body.result as T;
 }
+
+// Forwards already-validated JSON-RPC requests unchanged and returns the node's reply.
+export function netRpcRaw(net: PublicNet, payload: unknown): Promise<unknown> {
+  return post(net, payload, 15000);
+}
+
+export const devnetRpc = <T = unknown>(method: string, params: unknown[] = []) => netRpc<T>('devnet', method, params);
 
 // Fixed-window limiter in process memory; enough for a single website container.
 const hits = new Map<string, number[]>();

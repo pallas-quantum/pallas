@@ -45,11 +45,13 @@ export const ROADMAP: Phase[] = [
   {
     id: 'P3',
     title: 'Public Testnet',
-    status: 'planned',
+    status: 'in-progress',
     summary: 'Independent testnet (chain ID 382910) for external developers and miners.',
     items: [
-      { label: 'Testnet genesis and independently operated bootnodes', status: 'planned' },
-      { label: 'Web wallet, TypeScript SDK, faucet and explorer', status: 'planned' },
+      { label: 'Testnet genesis, public bootnode and public RPC', status: 'completed' },
+      { label: 'Web wallet, faucet and explorer on the testnet', status: 'completed' },
+      { label: 'Independently operated bootnodes', status: 'planned' },
+      { label: 'TypeScript SDK', status: 'planned' },
       { label: 'Mining guide and pool software', status: 'planned' },
     ],
     exitCriteria: 'External developers deploy contracts with the SDK; at least three independent node operators.',

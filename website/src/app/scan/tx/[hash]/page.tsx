@@ -5,6 +5,7 @@ import { CopyButton } from '@/components/CopyButton';
 import { AddrLink, ago, Card, Method, PageTitle, PAL, Rows, Status, utc, gwei } from '@/components/scan/ui';
 import { formatInt } from '@/lib/format';
 import { getTx, KEY_REGISTRY } from '@/lib/scan/data';
+import { scanNet } from '@/lib/scan/net';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Transaction' };
@@ -32,7 +33,7 @@ function Blob({ label, hex }: { label: string; hex: string }) {
 export default async function TxPage({ params }: { params: Promise<{ hash: string }> }) {
   const { hash } = await params;
   if (!/^0x[0-9a-f]{64}$/i.test(hash)) notFound();
-  const data = await getTx(hash);
+  const data = await getTx(await scanNet(), hash);
   if (!data) notFound();
   const t = data.row;
   const raw = data.raw;

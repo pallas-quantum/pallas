@@ -1,10 +1,12 @@
-// In-process index of the public devnet for the block explorer (devnet.pallas.re).
+// In-process index of a public network for the block explorer (devnet.pallas.re,
+// testnet.pallas.re).
 // It reads the node from genesis, keeps every block header and transaction in
 // memory, and follows the head every few seconds. The devnet is small (a block
 // every ~15 s, few transactions), so this stays well under a few MB for months.
 // A chain reset (new genesis hash) or a reorg rewinds the index automatically.
 
-import { devnetRpcUrl, DEVNET_CHAIN_ID } from '../config';
+import { networkConfig } from '../config';
+import type { PublicNet } from '../devnet';
 import { blockReward } from '../emission';
 import { hexToBigInt, hexToNumber } from '../format';
 import { RpcError, rpcBatch, rpcCall } from '../rpc';
@@ -65,8 +67,7 @@ type State = {
   started: boolean;
 };
 
-const g = globalThis as unknown as { __pallasScan?: State };
-const state: State = (g.__pallasScan ??= {
+const fresh = (): State => ({
   genesisHash: null,
   blocks: [],
   txs: [],
@@ -79,6 +80,16 @@ const state: State = (g.__pallasScan ??= {
   lastPoll: 0,
   started: false,
 });
+
+// One index per public network, kept on globalThis so dev reloads reuse it.
+type Slot = { state: State; first: Promise<void> | null };
+const g = globalThis as unknown as { __pallasScan2?: Map<PublicNet, Slot> };
+const all: Map<PublicNet, Slot> = (g.__pallasScan2 ??= new Map<PublicNet, Slot>());
+function slot(net: PublicNet) {
+  let s = all.get(net);
+  if (!s) all.set(net, (s = { state: fresh(), first: null }));
+  return s;
+}
 
 const lower = (v: unknown) => (typeof v === 'string' ? v.toLowerCase() : '');
 
@@ -101,7 +112,7 @@ function push(map: Map<string, number[]>, key: string, v: number) {
   else map.set(key, [v]);
 }
 
-function reset() {
+function reset(state: State) {
   state.genesisHash = null;
   state.blocks = [];
   state.txs = [];
@@ -112,7 +123,7 @@ function reset() {
 }
 
 // Drop everything from block `from` upward (reorg).
-function rewind(from: number) {
+function rewind(state: State, from: number) {
   state.blocks.length = from;
   while (state.txs.length && state.txs[state.txs.length - 1]!.block >= from) {
     const tx = state.txs.pop()!;
@@ -132,7 +143,7 @@ function rewind(from: number) {
   }
 }
 
-async function ingest(url: string, from: number, to: number) {
+async function ingest(state: State, url: string, from: number, to: number) {
   const heights = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   const raws = (await rpcBatch(url, heights.map((h) => ({ method: 'eth_getBlockByNumber', params: ['0x' + h.toString(16), true] })), 20000)) as (Record<string, unknown> | null)[];
   const hashes: string[] = [];
@@ -150,7 +161,7 @@ async function ingest(url: string, from: number, to: number) {
     const parentHash = lower(raw.parentHash);
     const prev = state.blocks[number - 1];
     if (number > 0 && prev && prev.hash !== parentHash) {
-      rewind(Math.max(0, number - 64));
+      rewind(state, Math.max(0, number - 64));
       return false; // reorg: caller re-syncs from the rewound height
     }
     const baseFee = hexToBigInt(raw.baseFeePerGas) ?? 0n;
@@ -213,27 +224,28 @@ async function ingest(url: string, from: number, to: number) {
   return true;
 }
 
-async function sync() {
-  const url = devnetRpcUrl();
+async function sync(net: PublicNet) {
+  const state = slot(net).state;
+  const { rpcUrl: url, chainId: expected } = networkConfig(net);
   if (!url || state.syncing) return;
   state.syncing = true;
   try {
     const chainId = hexToNumber(await rpcCall(url, 'eth_chainId'));
-    if (chainId !== DEVNET_CHAIN_ID) throw new RpcError(`node reports chain ${chainId}, expected ${DEVNET_CHAIN_ID}`);
+    if (chainId !== expected) throw new RpcError(`node reports chain ${chainId}, expected ${expected}`);
     const genesis = await rpcCall<Record<string, unknown>>(url, 'eth_getBlockByNumber', ['0x0', false]);
-    if (state.genesisHash && state.genesisHash !== lower(genesis.hash)) reset();
+    if (state.genesisHash && state.genesisHash !== lower(genesis.hash)) reset(state);
     state.genesisHash = lower(genesis.hash);
     const head = hexToNumber(await rpcCall(url, 'eth_blockNumber')) ?? 0;
     // Re-check the newest indexed block in case the head was replaced.
     const last = state.blocks[state.blocks.length - 1];
     if (last) {
       const raw = await rpcCall<Record<string, unknown> | null>(url, 'eth_getBlockByNumber', ['0x' + last.number.toString(16), false]);
-      if (!raw || lower(raw.hash) !== last.hash) rewind(Math.max(0, last.number - 64));
+      if (!raw || lower(raw.hash) !== last.hash) rewind(state, Math.max(0, last.number - 64));
     }
     while (state.blocks.length <= head) {
       const from = state.blocks.length;
       const to = Math.min(head, from + BATCH - 1);
-      if (!(await ingest(url, from, to))) continue;
+      if (!(await ingest(state, url, from, to))) continue;
     }
     state.lastError = null;
   } catch (err) {
@@ -245,26 +257,28 @@ async function sync() {
 }
 
 // Starts the follower on first use and waits for the first full sync.
-let first: Promise<void> | null = null;
-export async function ensureIndex(): Promise<void> {
-  if (!state.started) {
-    state.started = true;
-    first = sync();
-    setInterval(sync, POLL_MS).unref?.();
+export async function ensureIndex(net: PublicNet): Promise<void> {
+  const sl = slot(net);
+  if (!sl.state.started) {
+    sl.state.started = true;
+    sl.first = sync(net);
+    setInterval(() => sync(net), POLL_MS).unref?.();
   }
-  if (first) await first;
-  if (Date.now() - state.lastPoll > POLL_MS * 3) await sync();
+  if (sl.first) await sl.first;
+  if (Date.now() - sl.state.lastPoll > POLL_MS * 3) await sync(net);
 }
 
-export function indexState() {
-  return state;
+export function indexState(net: PublicNet) {
+  return slot(net).state;
 }
 
-export function txsOf(address: string): TxRow[] {
+export function txsOf(net: PublicNet, address: string): TxRow[] {
+  const state = slot(net).state;
   const idx = state.byAddress.get(address.toLowerCase()) ?? [];
   return idx.map((i) => state.txs[i]!).reverse();
 }
 
-export function blocksMinedBy(address: string): BlockRow[] {
+export function blocksMinedBy(net: PublicNet, address: string): BlockRow[] {
+  const state = slot(net).state;
   return (state.minedBy.get(address.toLowerCase()) ?? []).map((n) => state.blocks[n]!).reverse();
 }

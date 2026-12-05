@@ -4,6 +4,9 @@ import { AddrLink, ago, BlockLink, Card, Method, PAL, SearchBar, Status, TxChart
 import { formatDifficulty, formatHashrate, formatInt } from '@/lib/format';
 import { overview } from '@/lib/scan/data';
 import { SITE } from '@/lib/site';
+import { NET_NAME, scanNet } from '@/lib/scan/net';
+import { NETWORKS } from '@/lib/networks';
+import { AddNetworkButton } from '@/components/AddNetwork';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +21,9 @@ function Stat({ label, value, sub }: { label: string; value: React.ReactNode; su
 }
 
 export default async function ScanHome() {
-  const o = await overview();
+  const net = await scanNet();
+  const o = await overview(net);
+  const info = NETWORKS[net];
   const head = o.head;
   const viewAll = 'rounded-[4px] border border-rim-strong px-3 py-1 text-xs text-mist hover:border-mist hover:text-starlight';
 
@@ -26,7 +31,7 @@ export default async function ScanHome() {
     <div className="grid gap-6">
       <AutoRefresh seconds={8} />
       <section className="grid gap-4 rounded-[6px] border border-rim bg-[radial-gradient(120%_140%_at_0%_0%,#1a0909_0%,#080404_60%)] px-5 py-8 sm:px-8">
-        <h1 className="font-display text-3xl text-marble sm:text-4xl">The Pallas Devnet Explorer</h1>
+        <h1 className="font-display text-3xl text-marble sm:text-4xl">The Pallas {NET_NAME[net]} Explorer</h1>
         <p className="max-w-2xl text-sm text-mist">Every transaction here is signed with ML-DSA-65 and verified by the node. Search a block, a transaction or an account.</p>
         <div className="max-w-3xl">
           <SearchBar big />
@@ -35,7 +40,7 @@ export default async function ScanHome() {
 
       {o.error && !o.ready ? (
         <Card title="Node unavailable">
-          <p className="px-5 py-5 text-sm text-mist">The explorer cannot reach the devnet node right now ({o.error}). It retries every few seconds.</p>
+          <p className="px-5 py-5 text-sm text-mist">The explorer cannot reach the {net} node right now ({o.error}). It retries every few seconds.</p>
         </Card>
       ) : null}
 
@@ -52,6 +57,23 @@ export default async function ScanHome() {
           <div className="grid content-start gap-2 px-5 py-4">
             <span className="text-xs uppercase tracking-[0.12em] text-dusk">Transactions, last 14 days</span>
             <TxChart data={o.daily} />
+          </div>
+        </div>
+      </Card>
+
+      <Card title="Connect">
+        <div className="grid gap-5 px-5 py-4 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] md:items-center">
+          <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[9rem_minmax(0,1fr)]">
+            <dt className="text-dusk">RPC URL</dt>
+            <dd className="break-all font-mono text-starlight">{info.rpcUrl}</dd>
+            <dt className="text-dusk">Chain ID</dt>
+            <dd className="font-mono text-starlight">{info.chainId}</dd>
+            <dt className="text-dusk">Currency</dt>
+            <dd className="font-mono text-starlight">{info.symbol}</dd>
+          </dl>
+          <div className="grid gap-2">
+            <AddNetworkButton chainId={info.chainId} name={info.name} symbol={info.symbol} rpcUrl={info.rpcUrl} explorerUrl={info.explorerUrl} />
+            <p className="text-xs text-mist">Ethereum wallets can show balances. Sending needs a Pallas wallet, because only ML-DSA-65 transactions are valid.</p>
           </div>
         </div>
       </Card>
@@ -84,7 +106,7 @@ export default async function ScanHome() {
         <Card title="Latest transactions" action={<Link href="/txs" className={viewAll}>View all transactions</Link>}>
           {o.latestTxs.length === 0 ? (
             <p className="px-5 py-8 text-center text-sm text-mist">
-              No transactions yet. <a href={`${SITE.url}/wallet/try`} className="text-volt hover:text-marble">Send the first one from the web wallet.</a>
+              No transactions yet. <a href={`${SITE.url}/wallet/try?net=${net}`} className="text-volt hover:text-marble">Send the first one from the web wallet.</a>
             </p>
           ) : (
             <ul className="divide-y divide-rim/50">

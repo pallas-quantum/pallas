@@ -4,8 +4,8 @@
 export type NetworkKey = 'mainnet' | 'testnet' | 'devnet';
 export const NETWORK_KEYS: readonly NetworkKey[] = ['devnet', 'testnet', 'mainnet'];
 
-// The only network running today; pages that pick a network default to it until testnet launches.
-export const DEFAULT_NETWORK: NetworkKey = 'devnet';
+// The main public network today; pages that pick a network default to it until mainnet launches.
+export const DEFAULT_NETWORK: NetworkKey = 'testnet';
 
 export type NetworkConfig = {
   key: NetworkKey;

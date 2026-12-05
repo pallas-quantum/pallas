@@ -2,12 +2,13 @@ import type { Metadata } from 'next';
 import { AddrLink, Card, PageTitle, PAL, Table, td } from '@/components/scan/ui';
 import { formatInt } from '@/lib/format';
 import { minersPage } from '@/lib/scan/data';
+import { scanNet } from '@/lib/scan/net';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Miners' };
 
 export default async function MinersPage() {
-  const data = await minersPage();
+  const data = await minersPage(await scanNet());
   return (
     <div className="grid gap-6">
       <PageTitle title="Miners" sub={`last ${formatInt(data.window)} blocks`}>
