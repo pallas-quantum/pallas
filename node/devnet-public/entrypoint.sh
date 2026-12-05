@@ -14,4 +14,4 @@ exec geth \
   --http.api eth,net,web3 \
   --mine --miner.threads 1 --miner.etherbase "$ETHERBASE" \
   --ethash.dagdir /data/ethash \
-  --verbosity 2
+  --verbosity 3
