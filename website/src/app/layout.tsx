@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: 'Pallas: Built for the Quantum Era',
     description: SITE.description,
     url: '/',
-    images: [{ url: '/brand/og.png', width: 1200, height: 630, alt: 'Pallas' }],
+    images: [{ url: '/brand/og.png?v=2', width: 1200, height: 630, alt: 'Pallas' }],
   },
   twitter: { card: 'summary_large_image', site: `@${SITE.x.handle}`, creator: `@${SITE.x.handle}`, title: 'Pallas', description: SITE.description },
   robots: { index: true, follow: true },
