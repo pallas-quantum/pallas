@@ -10,8 +10,8 @@ Fork branch: `pallas` in `node/client`.
 | 0003 | done | ASERT difficulty anchored at genesis (`consensus/pallas`); equals the Python model on 49 vectors | 15 s target |
 | 0004 | done | 1 PAL halving every 8,409,600 blocks; uncles invalid and never mined. Devnet pays exactly 1 PAL per block | tokenomics.md §2 |
 | 0005 | done | Type 0x50 (PallasTx, PallasSigner), only type on Pallas; binding via KeyRegistry slot; auth gas; RPC fields. First devnet transfer mined, gasUsed 45,044 | pq-transactions.md |
-| 0006 | planned | KeyRegistry predeploy + sender binding | ADR-0004 |
-| 0007 | planned | ML-DSA-65 verify precompile at 0x…AE02 | pq-transactions.md §8 |
+| 0006 | done | KeyRegistry predeploy at 0x…AE01 in the devnet genesis (`contracts/keyregistry`, solc 0.8.28, London EVM): `rotate` with an ML-DSA proof by the new key, `freeze`. Node-side binding was already in 0005 | ADR-0004 |
+| 0007 | done | ML-DSA-65 verify precompile at 0x…AE02, Pallas chain IDs only; 4,500 gas + 6 per message word (155 µs vs 128 µs for ecrecover) | pq-transactions.md §8 |
 | 0008 | planned | Base-fee split (baseFeeMinerShareBps) | ADR-0003 |
 
 ## Verification log
@@ -21,6 +21,8 @@ Fork branch: `pallas` in `node/client`.
 | 2026-12-04 | `consensus/pallas` vs research/difficulty and research/tokenomics | 49/49 ASERT vectors, exact total issuance |
 | 2026-12-04 | `core/types` PallasTx vs reference/pq-tx/vectors/pqtx-v1.json | decode, sender, binding and deterministic re-signing identical |
 | 2026-12-04 | Upstream tests: core/types, core/txpool/..., consensus/ethash, params/mutations, miner | pass (TestEthashCaches fails identically on unmodified upstream on Windows) |
+| 2026-12-05 | `core/vm` precompile tests (valid, flipped bit, wrong context, malformed, Pallas-only) | pass |
+| 2026-12-05 | Key rotation end-to-end (`reference/pq-tx/scripts/rotate-devnet.mjs`) | wrong-key and corrupted proofs revert; rotation 198,405 gas; old key rejected, new key accepted |
 | 2026-12-04 | Devnet end-to-end (`reference/pq-tx/scripts/send-devnet.mjs`) | 2.5 PAL transfer mined, gasUsed 45,044; wrong chain, bad signature, unauthorised key, low gas and type-0x02 rejected |
 
 Notes: `go.mod` raised to go 1.27 (loop-variable semantics change from go 1.22 applies module-wide).

@@ -93,8 +93,8 @@ else:        require k == r
 require ML-DSA-65.Verify(tx.publicKey, signingMessage, tx.signature, ctx) == true
 ```
 
-- **Rotation (planned, Phase 2 contract):** `rotate(bytes32 newAuthKeyHash, bytes newPublicKey, bytes proof)`, called by the account itself. `proof` is an ML-DSA-65 signature by the *new* key over `("PALLAS-ROTATE-v1", chainId, account, newAuthKeyHash, registryNonce)`, checked via the verify precompile (§8). This prevents rotating to a key nobody holds.
-- **Revocation / freeze:** setting `authKey = 0xff…ff` (no key hashes to it) permanently disables the account. Tested *[ref]*.
+- **Rotation (implemented, `contracts/keyregistry/KeyRegistry.sol`):** `rotate(bytes32 newAuthKeyHash, bytes newPublicKey, bytes proof)`, called by the account itself. `newAuthKeyHash` must equal `authKeyHash(0x01, newPublicKey)`. `proof` is an ML-DSA-65 signature by the *new* key with context `"PALLAS-ROTATE-v1"` over `abi.encode(uint256 chainId, address account, bytes32 newAuthKeyHash, uint256 nonce)`, where `nonce = nonces[account]` (slot 1, incremented by each rotation), checked via the verify precompile (§8). This prevents rotating to a key nobody holds and replaying a proof. Rotating to `0x00…00` or `0xff…ff` is refused. Measured cost: 198,405 gas.
+- **Revocation / freeze:** `freeze()` sets `authKey = 0xff…ff` (no key hashes to it) and permanently disables the account. Tested *[ref]*.
 - **Recovery:** a plain account whose key is lost **cannot be recovered**. Recovery requires a smart-contract wallet (guardians or timelock) that validates ML-DSA signatures via the precompile and ERC-1271. This is a documented limitation, not a gap to paper over.
 
 ## 7. Where validation happens *[node]*
@@ -108,9 +108,9 @@ require ML-DSA-65.Verify(tx.publicKey, signingMessage, tx.signature, ctx) == tru
 
 Error codes (reference implementation): `ERR_TX_TYPE, ERR_DECODE, ERR_CHAIN_ID, ERR_NONCE, ERR_FEE, ERR_ADDRESS, ERR_SCHEME, ERR_PUBLIC_KEY, ERR_SIGNATURE_SIZE, ERR_SENDER_BINDING, ERR_SIGNATURE, ERR_ACCESS_LIST`.
 
-## 8. EVM-side PQ support (planned, Phase 2)
+## 8. EVM-side PQ support (implemented on the devnet)
 
-- Precompile `MLDSA65_VERIFY` at `0x000000000000000000000000000000000000AE02`: input `pk(1952) || sig(3309) || ctxLen(1) || ctx || msg`, output 32-byte `1`/`0`. Gas cost to be set from benchmarks.
+- Precompile `MLDSA65_VERIFY` at `0x000000000000000000000000000000000000AE02`: input `pk(1952) || sig(3309) || ctxLen(1) || ctx || msg`, output 32-byte `1`/`0`; malformed input returns `0`. Gas: 4,500 + 6 per 32-byte word of `msg` (provisional, from a benchmark against `ecrecover`; revisit in Phase 4).
 - The `ecrecover` precompile (0x01) **remains for bytecode compatibility but is not post-quantum secure**. Contracts that authorise by ECDSA (permit/EIP-2612, many multisigs) inherit that weakness. The docs and explorer must warn about this.
 
 ## 9. Gas (provisional, pending benchmarks)

@@ -37,7 +37,7 @@ export const ROADMAP: Phase[] = [
     items: [
       { label: 'Node fork with type-0x50 validation, ASERT and reward rules', status: 'completed' },
       { label: 'Single-node devnet mining type-0x50 transfers', status: 'completed' },
-      { label: 'KeyRegistry predeploy and ML-DSA verify precompile', status: 'planned' },
+      { label: 'KeyRegistry predeploy and ML-DSA verify precompile', status: 'completed' },
       { label: 'Three or more local nodes mining and syncing', status: 'planned' },
     ],
     exitCriteria: 'Node passes the published vectors; devnet issuance equals the calculator; legacy transactions rejected.',

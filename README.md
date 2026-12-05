@@ -11,6 +11,7 @@ An independent, EVM-compatible, Proof-of-Work Layer 1 with post-quantum (ML-DSA-
 | `docs/` | protocol design, specs (consensus, tokenomics, PQ transactions), decision records, threat model |
 | `reference/pq-tx/` | reference codec for the `0x50` PQ transaction type, key derivation, NIST ACVP + Pallas test vectors |
 | `node/` | Go `pqtx` package, the core-geth patch list (`PATCHES.md`), devnet scripts and the public-devnet Docker package. The fork itself (`node/client`) is a separate repository |
+| `contracts/keyregistry/` | KeyRegistry system contract (key rotation, freeze) and its London-EVM build |
 | `research/tokenomics/` | exact issuance calculator and fee-split model |
 | `research/difficulty/` | ASERT vs EIP-100 difficulty simulator |
 | `tools/` | chain-ID collision check, ACVP vector extraction |
