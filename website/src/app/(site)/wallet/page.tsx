@@ -134,6 +134,10 @@ export default function WalletPage() {
             </li>
           ))}
         </ol>
+        <p className="mt-4 max-w-2xl text-sm text-dusk">
+          How releases are built and signed, and what the desktop wallet sends over the network:{' '}
+          <a href="/code-signing" className="text-aether hover:text-marble">code signing policy</a>.
+        </p>
       </Section>
 
       <Section label="Security warnings" id="security">

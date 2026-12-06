@@ -28,6 +28,7 @@ const COLUMNS = [
       { href: '/roadmap', label: 'Roadmap' },
       { href: '/about', label: 'About' },
       { href: '/docs/introduction', label: 'Introduction' },
+      { href: '/code-signing', label: 'Code signing' },
     ],
   },
 ];

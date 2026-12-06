@@ -77,7 +77,7 @@ export default function AboutPage() {
         <div className="grid max-w-2xl gap-4 text-mist">
           <p>
             The specifications, reference implementation, simulations and this website are developed in the open under the Apache-2.0
-            licence (proposed). Anyone can reproduce the test vectors and the issuance calculation.
+            licence. Anyone can reproduce the test vectors and the issuance calculation.
           </p>
           {SITE.githubUrl ? (
             <a href={SITE.githubUrl} className="w-fit text-aether hover:text-marble" rel="noopener noreferrer">
