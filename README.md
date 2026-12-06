@@ -46,4 +46,6 @@ No premine, no hidden allocations, no admin keys. No claim of "quantum-proof" se
 
 ## License
 
-Apache-2.0 (proposed).
+Copyright 2026 Pallas contributors. Licensed under the [Apache License 2.0](LICENSE).
+
+The node client (`node/client`) is a fork of core-geth and keeps its upstream licenses (LGPL-3.0 for the library code, GPL-3.0 for the binaries). It lives in its own repository and is not covered by this file.
