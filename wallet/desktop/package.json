@@ -1,8 +1,8 @@
 {
   "name": "pallas-wallet-desktop",
   "productName": "Pallas Wallet",
-  "version": "0.1.0",
-  "description": "Desktop wallet for the Pallas devnet: ML-DSA-65 keys, type-0x50 transactions",
+  "version": "0.2.0",
+  "description": "Desktop wallet for the Pallas testnet and devnet: ML-DSA-65 keys, type-0x50 transactions",
   "license": "Apache-2.0",
   "author": "Pallas",
   "homepage": "https://pallas.re/wallet",

@@ -25,6 +25,9 @@ contextBridge.exposeInMainWorld('pallas', {
   faucet: () => call('faucet:request'),
   copy: (text: string) => call('clipboard:write', text),
   openSite: (path: string) => call('open:site', path),
+  openExplorer: (kind: 'tx' | 'address', id: string) => call('open:explorer', kind, id),
+  networks: () => call('net:list'),
+  setNetwork: (key: string) => call('net:set', key),
   onLocked: (fn: () => void) => {
     ipcRenderer.on('wallet:locked', () => fn());
   },

@@ -1,7 +1,8 @@
 // Pallas Wallet, main process. It owns the keystore, the unlocked key and every
 // network call; the window only renders and asks. Keys never reach the renderer
 // except the recovery seed, and only after the password is entered again.
-// Devnet only: it refuses to sign for any chain but 3829100.
+// It signs only for the network the user picked, and only after the node reports
+// that network's chain ID.
 
 import { app, BrowserWindow, clipboard, ipcMain, Menu, shell } from 'electron';
 import { randomBytes } from 'node:crypto';
@@ -10,10 +11,15 @@ import { join } from 'node:path';
 import * as pq from '../../../website/src/lib/pqtx';
 import { decryptSeed, encryptSeed, isKeystore, type Keystore } from './keystore';
 
-const DEVNET_CHAIN_ID = 3829100n;
 const SITE = (process.env.PALLAS_SITE ?? 'https://pallas.re').replace(/\/$/, '');
-const RPC_URL = `${SITE}/api/devnet/rpc`;
-const FAUCET_URL = `${SITE}/api/devnet/faucet`;
+
+type NetKey = 'testnet' | 'devnet';
+type Net = { key: NetKey; name: string; chainId: bigint; symbol: string; rpc: string; faucet: string; explorer: string };
+const NETS: Record<NetKey, Net> = {
+  testnet: { key: 'testnet', name: 'Public testnet', chainId: 382910n, symbol: 'tPAL', rpc: `${SITE}/api/testnet/rpc`, faucet: `${SITE}/api/testnet/faucet`, explorer: 'https://testnet.pallas.re' },
+  devnet: { key: 'devnet', name: 'Public devnet', chainId: 3829100n, symbol: 'PAL', rpc: `${SITE}/api/devnet/rpc`, faucet: `${SITE}/api/devnet/faucet`, explorer: 'https://devnet.pallas.re' },
+};
+const isNetKey = (k: unknown): k is NetKey => k === 'testnet' || k === 'devnet';
 const TIP = 1_000_000_000n; // 1 gwei
 const TRANSFER_GAS = 60_000n; // a plain type-0x50 transfer uses 45,044
 const AUTO_LOCK_MS = 10 * 60 * 1000;
@@ -29,6 +35,17 @@ let rpcId = 0;
 if (process.env.PALLAS_USER_DATA && !app.isPackaged) app.setPath('userData', process.env.PALLAS_USER_DATA);
 
 const keystorePath = () => join(app.getPath('userData'), 'keystore.json');
+const settingsPath = () => join(app.getPath('userData'), 'settings.json');
+
+// The chosen network is the only setting; it defaults to the testnet.
+function readNet(): Net {
+  try {
+    const k = JSON.parse(readFileSync(settingsPath(), 'utf8'))?.network;
+    if (isNetKey(k)) return NETS[k];
+  } catch {}
+  return NETS.testnet;
+}
+let net: Net = NETS.testnet;
 
 function readKeystore(): Keystore | null {
   try {
@@ -87,17 +104,17 @@ function checkPassword(pw: unknown): string {
 async function rpc(method: string, params: unknown[] = []): Promise<any> {
   let res: Response;
   try {
-    res = await fetch(RPC_URL, {
+    res = await fetch(net.rpc, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method, params }),
       signal: AbortSignal.timeout(10_000),
     });
   } catch {
-    throw new Error('The public devnet is not reachable.');
+    throw new Error(`The ${net.name.toLowerCase()} is not reachable.`);
   }
   const body = await res.json().catch(() => null);
-  if (!body) throw new Error(`The devnet RPC answered ${res.status}.`);
+  if (!body) throw new Error(`The ${net.key} RPC answered ${res.status}.`);
   if (body.error) throw new Error(body.error.message ?? 'RPC error');
   return body.result;
 }
@@ -116,7 +133,21 @@ function handle(channel: string, fn: (...args: any[]) => unknown) {
 
 handle('wallet:status', () => {
   const ks = readKeystore();
-  return { exists: !!ks, unlocked: !!unlocked, address: unlocked?.address ?? ks?.address ?? null, site: SITE };
+  return { exists: !!ks, unlocked: !!unlocked, address: unlocked?.address ?? ks?.address ?? null, site: SITE, network: publicNet(net) };
+});
+
+const publicNet = (n: Net) => ({ key: n.key, name: n.name, chainId: n.chainId.toString(), symbol: n.symbol, explorer: n.explorer });
+
+handle('net:list', () => Object.values(NETS).map(publicNet));
+
+handle('net:set', (key: unknown) => {
+  if (!isNetKey(key)) throw new Error('Unknown network.');
+  net = NETS[key];
+  const tmp = settingsPath() + '.tmp';
+  writeFileSync(tmp, JSON.stringify({ network: key }), { mode: 0o600 });
+  renameSync(tmp, settingsPath());
+  touch();
+  return publicNet(net);
 });
 
 handle('wallet:newSeed', () => pq.toHex(randomBytes(64)));
@@ -167,6 +198,7 @@ handle('chain:info', async () => {
     nonce = BigInt(n).toString();
   }
   return {
+    network: net.key,
     chainId: BigInt(chainId).toString(),
     block: BigInt(block).toString(),
     baseFee: BigInt(latest?.baseFeePerGas ?? 0).toString(),
@@ -185,8 +217,9 @@ handle('tx:send', async (to: unknown, valueWei: unknown) => {
   const value = BigInt(valueWei);
   if (value === 0n) throw new Error('Enter an amount above zero.');
 
+  const target = net;
   const chainId = BigInt(await rpc('eth_chainId'));
-  if (chainId !== DEVNET_CHAIN_ID) throw new Error(`The node reports chain ${chainId}, not the devnet (${DEVNET_CHAIN_ID}). Nothing was signed.`);
+  if (chainId !== target.chainId) throw new Error(`The node reports chain ${chainId}, not the ${target.key} (${target.chainId}). Nothing was signed.`);
   const [nonce, latest, bal] = await Promise.all([
     rpc('eth_getTransactionCount', [account.address, 'pending']),
     rpc('eth_getBlockByNumber', ['latest', false]),
@@ -194,7 +227,8 @@ handle('tx:send', async (to: unknown, valueWei: unknown) => {
   ]);
   const baseFee = BigInt(latest?.baseFeePerGas ?? 0);
   const maxFeePerGas = baseFee * 2n + TIP;
-  if (value + TRANSFER_GAS * maxFeePerGas > BigInt(bal)) throw new Error('Not enough PAL for the amount plus the network fee.');
+  if (value + TRANSFER_GAS * maxFeePerGas > BigInt(bal)) throw new Error(`Not enough ${target.symbol} for the amount plus the network fee.`);
+  if (net !== target) throw new Error('The network changed while preparing the transfer. Nothing was signed.');
 
   const tx = pq.signTx(
     { chainId, nonce: BigInt(nonce), maxPriorityFeePerGas: TIP, maxFeePerGas, gasLimit: TRANSFER_GAS, to: pq.fromHex(recipient.slice(2).toLowerCase()), value, data: new Uint8Array(0) },
@@ -214,7 +248,7 @@ handle('faucet:request', async () => {
   const account = requireUnlocked();
   let res: Response;
   try {
-    res = await fetch(FAUCET_URL, {
+    res = await fetch(net.faucet, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ address: account.address }),
@@ -238,13 +272,20 @@ handle('open:site', (path: unknown) => {
   return shell.openExternal(`${SITE}${p}`);
 });
 
+// Opens a transaction or an address on the current network's explorer.
+handle('open:explorer', (kind: unknown, id: unknown) => {
+  const ok = (kind === 'tx' && typeof id === 'string' && /^0x[0-9a-fA-F]{64}$/.test(id)) || (kind === 'address' && typeof id === 'string' && /^0x[0-9a-fA-F]{40}$/.test(id));
+  if (!ok) throw new Error('Nothing to open.');
+  return shell.openExternal(`${net.explorer}/${kind}/${id}`);
+});
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1040,
     height: 760,
     minWidth: 420,
     minHeight: 560,
-    backgroundColor: '#04060c',
+    backgroundColor: '#000000',
     title: 'Pallas Wallet',
     autoHideMenuBar: true,
     show: false,
@@ -278,6 +319,7 @@ if (!app.requestSingleInstanceLock()) {
     contents.on('will-attach-webview', (e) => e.preventDefault());
   });
   app.whenReady().then(() => {
+    net = readNet();
     // macOS needs an Edit menu for copy and paste; Windows and Linux work without one.
     Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);
     createWindow();

@@ -1,10 +1,14 @@
 // Window UI. It holds no keys: every action goes through window.pallas (preload.ts)
 // to the main process, which signs and talks to the network.
 
-type Info = { chainId: string; block: string; baseFee: string; balance: string; nonce: string; transferGas: string; tip: string };
-type Activity = { hash: string; label: string; status: 'pending' | 'success' | 'failed'; block?: string };
+type NetInfo = { key: string; name: string; chainId: string; symbol: string; explorer: string };
+type Info = { network: string; chainId: string; block: string; baseFee: string; balance: string; nonce: string; transferGas: string; tip: string };
+type Activity = { net: string; hash: string; label: string; status: 'pending' | 'success' | 'failed'; block?: string };
 type Api = {
-  status(): Promise<{ exists: boolean; unlocked: boolean; address: string | null; site: string }>;
+  status(): Promise<{ exists: boolean; unlocked: boolean; address: string | null; site: string; network: NetInfo }>;
+  networks(): Promise<NetInfo[]>;
+  setNetwork(key: string): Promise<NetInfo>;
+  openExplorer(kind: 'tx' | 'address', id: string): Promise<void>;
   newSeed(): Promise<string>;
   create(seedHex: string, password: string): Promise<string>;
   unlock(password: string): Promise<string>;
@@ -21,7 +25,6 @@ type Api = {
 };
 
 const api = (window as unknown as { pallas: Api }).pallas;
-const DEVNET = '3829100';
 const WEI = 10n ** 18n;
 
 // ---------- helpers ----------
@@ -55,6 +58,7 @@ function parsePal(text: string): bigint | null {
 const short = (hex: string) => `${hex.slice(0, 10)}…${hex.slice(-8)}`;
 const app = document.getElementById('app')!;
 const netState = document.getElementById('net-state')!;
+const netSwitch = document.getElementById('net-switch')!;
 
 function mount(...nodes: Node[]) {
   app.replaceChildren(h('div', { class: 'wrap' }, ...nodes));
@@ -83,6 +87,8 @@ async function busy(btn: HTMLButtonElement, label: string, fn: () => Promise<voi
 
 // ---------- state ----------
 
+let net: NetInfo = { key: 'testnet', name: 'Public testnet', chainId: '382910', symbol: 'tPAL', explorer: 'https://testnet.pallas.re' };
+let nets: NetInfo[] = [];
 let info: Info | null = null;
 let address: string | null = null;
 let activity: Activity[] = [];
@@ -91,17 +97,20 @@ let onInfo: (() => void) | null = null;
 
 async function refresh() {
   try {
-    info = await api.chainInfo();
-    const onDevnet = info.chainId === DEVNET;
-    netState.textContent = onDevnet ? `Connected · block ${info.block}` : `Wrong chain (${info.chainId})`;
-    netState.className = onDevnet ? 'ok' : 'err';
+    const asked = net.key;
+    const next = await api.chainInfo();
+    if (next.network !== net.key || asked !== net.key) return; // the network changed meanwhile
+    info = next;
+    const onNet = onRightChain();
+    netState.textContent = onNet ? `Connected · block ${info.block}` : `Wrong chain (${info.chainId})`;
+    netState.className = onNet ? 'ok' : 'err';
   } catch {
     info = null;
     netState.textContent = 'Not connected';
     netState.className = 'muted';
   }
   onInfo?.();
-  for (const a of activity.filter((x) => x.status === 'pending')) {
+  for (const a of activity.filter((x) => x.status === 'pending' && x.net === net.key)) {
     try {
       const r = await api.receipt(a.hash);
       if (r) {
@@ -111,6 +120,35 @@ async function refresh() {
       }
     } catch {}
   }
+}
+
+const onRightChain = () => info?.network === net.key && info?.chainId === net.chainId;
+
+// Testnet / devnet switch in the title bar. Same account on both: the address
+// comes from the key, not from the network.
+function drawSwitch() {
+  netSwitch.replaceChildren(
+    ...nets.map((n) =>
+      h('button', {
+        class: n.key === net.key ? 'seg on' : 'seg',
+        'aria-pressed': String(n.key === net.key),
+        title: `${n.name} · chain ${n.chainId}`,
+        onclick: () => switchNet(n.key),
+      }, n.key === 'testnet' ? 'Testnet' : 'Devnet'),
+    ),
+    h('span', { class: 'muted' }, `chain ${net.chainId}`),
+  );
+}
+
+async function switchNet(key: string) {
+  if (key === net.key) return;
+  net = await api.setNetwork(key);
+  info = null;
+  netState.textContent = 'Connecting…';
+  netState.className = 'muted';
+  drawSwitch();
+  if (onInfo) home(); // redraw labels and balance for the new network
+  refresh();
 }
 
 function startPolling() {
@@ -128,7 +166,7 @@ function welcome() {
   mount(
     h('div', { class: 'wrap narrow' },
       h('h1', {}, 'Pallas Wallet'),
-      h('p', {}, 'A desktop wallet for the Pallas devnet. Keys are ML-DSA-65, derived from a 64-byte recovery seed, encrypted with your password and stored only on this computer.'),
+      h('p', {}, 'A desktop wallet for the Pallas testnet and devnet. Keys are ML-DSA-65, derived from a 64-byte recovery seed, encrypted with your password and stored only on this computer.'),
       h('div', { class: 'panel' },
         h('h2', {}, 'New wallet'),
         h('p', { class: 'small' }, 'Generates a fresh recovery seed. You will see it once before choosing a password.'),
@@ -259,19 +297,25 @@ function home() {
   const activityPanel = h('div', { class: 'panel' });
   const seedBox = h('div', { class: 'grid' });
 
-  const faucetBtn = h('button', { class: 'btn ghost' }, 'Get 5 PAL from the faucet') as HTMLButtonElement;
-  faucetBtn.addEventListener('click', () =>
+  const sym = net.symbol;
+  let faucetBusy = false;
+  const faucetBtn = h('button', { class: 'btn ghost' }, `Get 5 ${sym} from the faucet`) as HTMLButtonElement;
+  faucetBtn.addEventListener('click', () => {
+    faucetBusy = true;
+    const from = net.key;
     busy(faucetBtn, 'Requesting…', async () => {
       try {
         const r = await api.faucet();
-        activity.unshift({ hash: r.hash, label: `Faucet: received ${r.amount} PAL`, status: 'pending' });
-        say(msg, true, '5 PAL is on its way from the devnet faucet. It arrives with the next block.');
-        draw();
+        activity.unshift({ net: from, hash: r.hash, label: `Faucet: received ${r.amount} ${sym}`, status: 'pending' });
+        say(msg, true, `5 ${sym} is on its way from the ${from} faucet. It arrives with the next block.`);
       } catch (err) {
         say(msg, false, (err as Error).message);
       }
-    }),
-  );
+    }).finally(() => {
+      faucetBusy = false;
+      draw();
+    });
+  });
 
   const seedBtn = h('button', { class: 'btn ghost' }, 'Show recovery seed') as HTMLButtonElement;
   seedBtn.addEventListener('click', () => {
@@ -299,10 +343,10 @@ function home() {
   const sendBtn = h('button', { class: 'btn primary', type: 'submit' }, 'Review') as HTMLButtonElement;
   const confirmBox = h('div', { class: 'grid' });
   const sendForm = h('form', { class: 'panel' },
-    h('h2', {}, 'Send PAL'),
+    h('h2', {}, `Send ${sym}`),
     h('label', { class: 'field' }, 'Recipient', to),
-    h('label', { class: 'field' }, 'Amount (PAL)', amount),
-    h('p', { class: 'small muted' }, 'Signed on this computer with ML-DSA-65 as a type-0x50 transaction (about 5.3 KB). Network fee: up to ', feeEl, ' PAL.'),
+    h('label', { class: 'field' }, `Amount (${sym})`, amount),
+    h('p', { class: 'small muted' }, 'Signed on this computer with ML-DSA-65 as a type-0x50 transaction (about 5.3 KB). Network fee: up to ', feeEl, ` ${sym}.`),
     h('div', {}, sendBtn),
     confirmBox,
   );
@@ -315,18 +359,19 @@ function home() {
     const recipient = to.value.trim();
     const value = parsePal(amount.value);
     if (!/^0x[0-9a-fA-F]{40}$/.test(recipient)) return say(msg, false, 'The recipient must be a 0x address of 40 hex characters.');
-    if (value === null || value === 0n) return say(msg, false, 'Enter an amount in PAL, for example 1.5.');
+    if (value === null || value === 0n) return say(msg, false, `Enter an amount in ${sym}, for example 1.5.`);
     if (recipient.toLowerCase() === address?.toLowerCase()) return say(msg, false, 'That is your own address.');
     if (info) {
       const maxCost = value + BigInt(info.transferGas) * (BigInt(info.baseFee) * 2n + BigInt(info.tip));
-      if (maxCost > BigInt(info.balance)) return say(msg, false, 'Not enough PAL for the amount plus the network fee.');
+      if (maxCost > BigInt(info.balance)) return say(msg, false, `Not enough ${sym} for the amount plus the network fee.`);
     }
     const go = h('button', { class: 'btn primary', type: 'button' }, 'Sign and send') as HTMLButtonElement;
     go.addEventListener('click', () =>
       busy(go, 'Signing…', async () => {
         try {
+          const from = net.key;
           const hash = await api.send(recipient, value.toString());
-          activity.unshift({ hash, label: `Sent ${formatPal(value)} PAL to ${short(recipient)}`, status: 'pending' });
+          activity.unshift({ net: from, hash, label: `Sent ${formatPal(value)} ${sym} to ${short(recipient)}`, status: 'pending' });
           say(msg, true, `Submitted ${short(hash)}. It confirms in the next mined block.`);
           amount.value = '';
           clearConfirm();
@@ -339,7 +384,7 @@ function home() {
     );
     confirmBox.replaceChildren(
       h('div', { class: 'seed grid', style: 'display:grid;gap:10px' },
-        h('p', {}, `Send ${formatPal(value, 18)} PAL to`),
+        h('p', {}, `Send ${formatPal(value, 18)} ${sym} on the ${net.key} to`),
         h('span', { class: 'mono' }, recipient),
         h('div', { class: 'row' }, go, h('button', { class: 'btn ghost', type: 'button', onclick: clearConfirm }, 'Cancel')),
       ),
@@ -347,22 +392,23 @@ function home() {
   });
 
   function draw() {
-    const onDevnet = info?.chainId === DEVNET;
-    balanceEl.textContent = info ? `${formatPal(BigInt(info.balance))} PAL` : '— PAL';
+    const onNet = onRightChain();
+    balanceEl.textContent = info && onNet ? `${formatPal(BigInt(info.balance))} ${sym}` : `— ${sym}`;
     feeEl.textContent = info ? formatPal(BigInt(info.transferGas) * (BigInt(info.baseFee) * 2n + BigInt(info.tip)), 8) : '—';
-    faucetBtn.disabled = !onDevnet || faucetBtn.textContent !== 'Get 5 PAL from the faucet';
-    sendBtn.disabled = !onDevnet;
-    if (activity.length === 0) {
+    faucetBtn.disabled = !onNet || faucetBusy;
+    sendBtn.disabled = !onNet;
+    const mine = activity.filter((a) => a.net === net.key);
+    if (mine.length === 0) {
       activityPanel.replaceChildren(h('h2', {}, 'Activity'), h('p', { class: 'small muted' }, 'Transfers and faucet payments from this session appear here.'));
     } else {
       activityPanel.replaceChildren(
         h('h2', {}, 'Activity'),
         h('ul', { class: 'activity' },
-          ...activity.slice(0, 20).map((a) =>
+          ...mine.slice(0, 20).map((a) =>
             h('li', {},
               h('span', {}, a.label),
               h('span', { class: 'meta' },
-                h('span', { class: 'muted' }, short(a.hash)),
+                h('button', { class: 'link mono', title: 'Open in the explorer', onclick: () => api.openExplorer('tx', a.hash) }, short(a.hash)),
                 h('span', { class: a.status === 'success' ? 'ok' : a.status === 'failed' ? 'err' : '' },
                   a.status === 'pending' ? 'pending' : a.status === 'success' ? `confirmed · block ${a.block}` : 'failed'),
               ),
@@ -378,7 +424,7 @@ function home() {
     h('div', { class: 'grid2' },
       h('div', { class: 'panel' },
         h('div', { class: 'row between' },
-          h('h2', {}, 'Your devnet account'),
+          h('h2', {}, `Your ${net.key} account`),
           h('span', { class: 'row' },
             h('button', { class: 'link', onclick: async () => { await api.lock(); } }, 'Lock'),
             h('button', { class: 'link', onclick: removeScreen }, 'Remove'),
@@ -387,7 +433,8 @@ function home() {
         h('div', { class: 'field' }, 'Balance', balanceEl),
         h('div', { class: 'field' }, 'Address',
           h('span', { class: 'row' }, h('span', { class: 'mono', style: 'color: var(--starlight)' }, address ?? ''),
-            h('button', { class: 'link', onclick: () => address && api.copy(address) }, 'Copy'))),
+            h('button', { class: 'link', onclick: () => address && api.copy(address) }, 'Copy'),
+            h('button', { class: 'link', onclick: () => address && api.openExplorer('address', address) }, 'Explorer'))),
         h('div', { class: 'row' }, faucetBtn, seedBtn),
         seedBox,
       ),
@@ -403,6 +450,8 @@ function home() {
 async function boot() {
   const s = await api.status();
   address = s.address;
+  net = s.network;
+  drawSwitch();
   if (!s.exists) welcome();
   else if (!s.unlocked) unlockScreen(s.address);
   else home();
@@ -413,5 +462,9 @@ api.onLocked(() => {
   boot();
 });
 document.querySelectorAll<HTMLButtonElement>('[data-site]').forEach((b) => b.addEventListener('click', () => api.openSite(b.dataset.site ?? '/')));
+api.networks().then((list) => {
+  nets = list;
+  drawSwitch();
+});
 startPolling();
 boot();
