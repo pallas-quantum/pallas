@@ -1,7 +1,8 @@
 // Wallet and mining-software releases. A platform is shown as downloadable only
 // when it has a release entry with a URL and a SHA-256 checksum. Add entries
-// here when a build is actually published; never before. Devnet builds carry
-// channel 'devnet' and do not count as a testnet or mainnet release.
+// here when a build is actually published; never before. Preview builds carry
+// a channel ('testnet' or 'devnet') and do not count as a mainnet release.
+// Windows builds come from the GitHub Actions run named in their notes.
 
 export type Release = {
   version: string;
@@ -9,7 +10,7 @@ export type Release = {
   url: string;
   sha256: string;
   notes: string[];
-  channel?: 'devnet';
+  channel?: 'testnet' | 'devnet';
   // Further files of the same release (for example a portable build).
   more?: { label: string; url: string; sha256: string }[];
 };
@@ -61,17 +62,20 @@ export const WALLET_PLATFORMS: Platform[] = [
       'The build is not code-signed yet: SmartScreen shows "Windows protected your PC". Choose More info, then Run anyway, only after the checksum matches.',
     ],
     release: {
-      version: '0.1.0',
-      date: '2026-12-05',
-      channel: 'devnet',
-      url: '/downloads/wallet/0.1.0/pallas-wallet-0.1.0-windows-x64-setup.exe',
-      sha256: '6894d4759d542c3ad8703ea5f08cc97058f460d9be7905e79223b1ae1b512f71',
-      notes: ['Devnet only (chain 3829100). Not code-signed and not audited.'],
+      version: '0.2.0',
+      date: '2026-12-07',
+      channel: 'testnet',
+      url: '/downloads/wallet/0.2.0/pallas-wallet-0.2.0-windows-x64-setup.exe',
+      sha256: 'de03b5ab7fb2fca6602e97f839dee75f4224ba4c51b88f83f33e746b06f9cb1d',
+      notes: [
+        'Public testnet (chain 382910) and devnet (chain 3829100), switchable in the app. Not code-signed and not audited.',
+        'Built by GitHub Actions from tag wallet-v0.2.0 (run 47689686566).',
+      ],
       more: [
         {
           label: 'Portable .exe',
-          url: '/downloads/wallet/0.1.0/pallas-wallet-0.1.0-windows-x64-portable.exe',
-          sha256: '4243d7ebab44a9f02301521980902d2be7f2b9a29afef8a16abe70f49eb0cede',
+          url: '/downloads/wallet/0.2.0/pallas-wallet-0.2.0-windows-x64-portable.exe',
+          sha256: '0bac9f7fc933236c8e25deabe2afbc29ec29d8b76c27fb480b41cb9ac136d9e3',
         },
       ],
     },

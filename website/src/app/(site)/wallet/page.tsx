@@ -28,8 +28,8 @@ function PlatformRow({ platform }: { platform: Platform }) {
       <div className="grid content-start gap-1">
         {release ? (
           <>
-            <Pill tone={release.channel === 'devnet' ? 'aether' : 'ok'}>
-              {release.channel === 'devnet' ? 'Devnet preview' : 'Release'} v{release.version}, {release.date}
+            <Pill tone={release.channel ? 'aether' : 'ok'}>
+              {release.channel ? 'Testnet preview' : 'Release'} v{release.version}, {release.date}
             </Pill>
             <a href={release.url} className="w-fit text-sm text-aether hover:text-marble" download>
               Download installer
@@ -80,7 +80,7 @@ function PlatformRow({ platform }: { platform: Platform }) {
 }
 
 export default function WalletPage() {
-  const anyReleased = WALLET_PLATFORMS.some((p) => p.release && p.release.channel !== 'devnet');
+  const anyReleased = WALLET_PLATFORMS.some((p) => p.release && !p.release.channel);
   return (
     <>
       <PageHeader
@@ -116,8 +116,8 @@ export default function WalletPage() {
           ))}
         </div>
         <p className="mt-4 max-w-2xl text-sm text-dusk">
-          Each build is listed here with its version, date and SHA-256 checksum. Devnet previews work only on the public devnet,
-          where PAL has no value.
+          Each build is listed here with its version, date and SHA-256 checksum. Previews work only on the public testnet and devnet,
+          where tPAL and PAL have no value.
         </p>
       </Section>
 
