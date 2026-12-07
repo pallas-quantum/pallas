@@ -50,7 +50,7 @@ Open TCP and UDP port 30303 if you want other nodes to reach yours. Sync from ge
 ./geth attach --exec 'eth.blockNumber + " blocks, " + net.peerCount + " peers"' ./pallas-testnet/geth.ipc
 ```
 
-On Windows the node listens on the named pipe `\.\pipe\geth.ipc`, so run `geth-windows-amd64.exe attach --exec "..."` without the path.
+On Windows the node listens on the named pipe `\\.\pipe\geth.ipc`, so run `geth-windows-amd64.exe attach --exec "..."` without the path.
 
 If the node shows 0 peers after a minute, add the bootnode by hand: `./geth attach --exec 'admin.addPeer("enode://e471…@179.197.81.158:30303")' ./pallas-testnet/geth.ipc` with the full enode above.
 
