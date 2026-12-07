@@ -1,0 +1,225 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Pallas <dev@pallas.re>
+Date: Sat, 5 Dec 2026 13:24:53 +0700
+Subject: [PATCH] pallas: ML-DSA-65 verify precompile at 0x...AE02 (patch 0007)
+
+Input pk(1952) || sig(3309) || ctxLen(1) || ctx || msg, output 32-byte 1/0;
+malformed input returns 0. Active only on Pallas chain IDs. Gas 4,500 +
+6 per message word, from a benchmark against ecrecover (155 us vs 128 us).
+---
+ core/vm/contracts.go             |   5 ++
+ core/vm/contracts_pallas.go      |  69 ++++++++++++++++++++
+ core/vm/contracts_pallas_test.go | 105 +++++++++++++++++++++++++++++++
+ 3 files changed, 179 insertions(+)
+ create mode 100644 core/vm/contracts_pallas.go
+ create mode 100644 core/vm/contracts_pallas_test.go
+
+diff --git a/core/vm/contracts.go b/core/vm/contracts.go
+index 386cc51..009777b 100644
+--- a/core/vm/contracts.go
++++ b/core/vm/contracts.go
+@@ -25,6 +25,7 @@ import (
+ 
+ 	"github.com/ethereum/go-ethereum/common"
+ 	"github.com/ethereum/go-ethereum/common/math"
++	"github.com/ethereum/go-ethereum/consensus/pallas"
+ 	"github.com/ethereum/go-ethereum/crypto"
+ 	"github.com/ethereum/go-ethereum/crypto/blake2b"
+ 	"github.com/ethereum/go-ethereum/crypto/bls12381"
+@@ -105,6 +106,10 @@ func PrecompiledContractsForConfig(config ctypes.ChainConfigurator, bn *big.Int,
+ 	if config.IsEnabledByTime(config.GetEIP4844TransitionTime, bt) || config.IsEnabled(config.GetEIP4844Transition, bn) {
+ 		precompileds[common.BytesToAddress([]byte{0x0a})] = &kzgPointEvaluation{}
+ 	}
++	// Pallas: ML-DSA-65 verification for contracts (patch 0007).
++	if pallas.IsPallasChainID(config.GetChainID()) {
++		precompileds[MLDSA65VerifyAddress] = &mldsa65Verify{}
++	}
+ 
+ 	return precompileds
+ }
+diff --git a/core/vm/contracts_pallas.go b/core/vm/contracts_pallas.go
+new file mode 100644
+index 0000000..4f9dd80
+--- /dev/null
++++ b/core/vm/contracts_pallas.go
+@@ -0,0 +1,69 @@
++// Copyright 2026 The Pallas Authors
++// This file is part of the Pallas fork of core-geth (patch 0007).
++
++package vm
++
++import (
++	"crypto/mldsa"
++
++	"github.com/ethereum/go-ethereum/common"
++)
++
++// MLDSA65VerifyAddress is the ML-DSA-65 signature verification precompile
++// (pq-transactions.md §8). It is active only on Pallas chain IDs.
++var MLDSA65VerifyAddress = common.HexToAddress("0x000000000000000000000000000000000000AE02")
++
++const (
++	mldsa65PublicKeySize = 1952
++	mldsa65SignatureSize = 3309
++
++	// Gas: a fixed cost for one verification plus a per-word cost for the
++	// hashed message. BenchmarkPrecompiledMLDSA65Verify measured 155 µs per
++	// verification against 128 µs for ecrecover (3,000 gas) on the reference
++	// machine, so parity is about 3,640 gas; 4,500 leaves a margin for slower
++	// hardware. Provisional until the Phase 4 benchmarks.
++	mldsa65VerifyBaseGas    uint64 = 4500
++	mldsa65VerifyPerWordGas uint64 = 6
++)
++
++// mldsa65Verify checks one ML-DSA-65 signature.
++//
++// Input:  publicKey(1952) || signature(3309) || ctxLen(1) || ctx(ctxLen) || message
++// Output: 32 bytes, 1 if the signature is valid and 0 otherwise. Malformed
++// input (too short, ctxLen past the end) also returns 0 rather than failing,
++// so callers need only one check.
++type mldsa65Verify struct{}
++
++func (c *mldsa65Verify) RequiredGas(input []byte) uint64 {
++	msgLen := 0
++	if n := mldsa65PublicKeySize + mldsa65SignatureSize + 1; len(input) >= n {
++		msgLen = len(input) - n - int(input[n-1])
++		if msgLen < 0 {
++			msgLen = 0
++		}
++	}
++	return mldsa65VerifyBaseGas + mldsa65VerifyPerWordGas*toWordSize(uint64(msgLen))
++}
++
++func (c *mldsa65Verify) Run(input []byte) ([]byte, error) {
++	false32 := make([]byte, 32)
++	const head = mldsa65PublicKeySize + mldsa65SignatureSize + 1
++	if len(input) < head {
++		return false32, nil
++	}
++	ctxLen := int(input[head-1])
++	if len(input) < head+ctxLen {
++		return false32, nil
++	}
++	pk, err := mldsa.NewPublicKey(mldsa.MLDSA65(), input[:mldsa65PublicKeySize])
++	if err != nil {
++		return false32, nil
++	}
++	sig := input[mldsa65PublicKeySize : mldsa65PublicKeySize+mldsa65SignatureSize]
++	ctx := string(input[head : head+ctxLen])
++	msg := input[head+ctxLen:]
++	if err := mldsa.Verify(pk, msg, sig, &mldsa.Options{Context: ctx}); err != nil {
++		return false32, nil
++	}
++	return common.LeftPadBytes([]byte{1}, 32), nil
++}
+diff --git a/core/vm/contracts_pallas_test.go b/core/vm/contracts_pallas_test.go
+new file mode 100644
+index 0000000..4175ce1
+--- /dev/null
++++ b/core/vm/contracts_pallas_test.go
+@@ -0,0 +1,105 @@
++// Copyright 2026 The Pallas Authors
++
++package vm
++
++import (
++	"bytes"
++	"crypto/mldsa"
++	"math/big"
++	"testing"
++
++	"github.com/ethereum/go-ethereum/common"
++	"github.com/ethereum/go-ethereum/params"
++)
++
++func mldsaInput(t testing.TB, ctx string, msg []byte, tamper func(sig []byte)) []byte {
++	key, err := mldsa.GenerateKey(mldsa.MLDSA65())
++	if err != nil {
++		t.Fatal(err)
++	}
++	sig, err := key.Sign(nil, msg, &mldsa.Options{Context: ctx})
++	if err != nil {
++		t.Fatal(err)
++	}
++	if tamper != nil {
++		tamper(sig)
++	}
++	in := append([]byte{}, key.PublicKey().Bytes()...)
++	in = append(in, sig...)
++	in = append(in, byte(len(ctx)))
++	in = append(in, ctx...)
++	return append(in, msg...)
++}
++
++func TestMLDSA65Verify(t *testing.T) {
++	one := common.LeftPadBytes([]byte{1}, 32)
++	zero := make([]byte, 32)
++	p := &mldsa65Verify{}
++	cases := []struct {
++		name  string
++		input []byte
++		want  []byte
++	}{
++		{"valid", mldsaInput(t, "PALLAS-ROTATE-v1", []byte("hello"), nil), one},
++		{"valid, empty ctx and msg", mldsaInput(t, "", nil, nil), one},
++		{"flipped signature bit", mldsaInput(t, "ctx", []byte("hello"), func(s []byte) { s[10] ^= 1 }), zero},
++		{"too short", make([]byte, 100), zero},
++		{"ctxLen past end", append(make([]byte, mldsa65PublicKeySize+mldsa65SignatureSize), 0xff), zero},
++		{"empty", nil, zero},
++	}
++	for _, c := range cases {
++		got, err := p.Run(c.input)
++		if err != nil {
++			t.Fatalf("%s: error %v", c.name, err)
++		}
++		if !bytes.Equal(got, c.want) {
++			t.Errorf("%s: got %x, want %x", c.name, got, c.want)
++		}
++	}
++	// A valid signature checked with the wrong context fails.
++	in := mldsaInput(t, "aaa", []byte("m"), nil)
++	in[mldsa65PublicKeySize+mldsa65SignatureSize+1] = 'b'
++	if got, _ := p.Run(in); !bytes.Equal(got, zero) {
++		t.Error("wrong context accepted")
++	}
++}
++
++func TestMLDSA65VerifyGas(t *testing.T) {
++	p := &mldsa65Verify{}
++	if g := p.RequiredGas(nil); g != mldsa65VerifyBaseGas {
++		t.Errorf("empty input gas %d", g)
++	}
++	in := mldsaInput(t, "", make([]byte, 64), nil)
++	if g := p.RequiredGas(in); g != mldsa65VerifyBaseGas+2*mldsa65VerifyPerWordGas {
++		t.Errorf("64-byte message gas %d", g)
++	}
++}
++
++func TestMLDSA65OnlyOnPallas(t *testing.T) {
++	pallasCfg := *params.AllEthashProtocolChanges
++	pallasCfg.ChainID = big.NewInt(3829100)
++	if _, ok := PrecompiledContractsForConfig(&pallasCfg, big.NewInt(1), new(uint64))[MLDSA65VerifyAddress]; !ok {
++		t.Error("precompile missing on the Pallas devnet")
++	}
++	if _, ok := PrecompiledContractsForConfig(params.AllEthashProtocolChanges, big.NewInt(1), new(uint64))[MLDSA65VerifyAddress]; ok {
++		t.Error("precompile active on a non-Pallas chain")
++	}
++}
++
++func BenchmarkPrecompiledMLDSA65Verify(b *testing.B) {
++	in := mldsaInput(b, "PALLAS-ROTATE-v1", make([]byte, 128), nil)
++	p := &mldsa65Verify{}
++	b.ResetTimer()
++	for i := 0; i < b.N; i++ {
++		p.Run(in)
++	}
++}
++
++func BenchmarkPrecompiledEcrecoverForComparison(b *testing.B) {
++	in := common.Hex2Bytes("38d18acb67d25c8bb9942764b62f18e17054f66a817bd4295423adf9ed98873e000000000000000000000000000000000000000000000000000000000000001b38d18acb67d25c8bb9942764b62f18e17054f66a817bd4295423adf9ed98873e789d1dd423d25f0772d2748d60f7e4b81bb14d086eba8e8e8efb6dcff8a4ae02")
++	p := &ecrecover{}
++	b.ResetTimer()
++	for i := 0; i < b.N; i++ {
++		p.Run(in)
++	}
++}

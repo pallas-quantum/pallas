@@ -106,6 +106,7 @@ export const MINING_SOFTWARE: Platform[] = [
     plannedPhase: 'Public testnet (P3)',
     install: ['Run a full node and enable the mining RPC (eth_getWork / eth_submitWork).'],
     release: null,
+    preview: { label: 'Testnet builds', href: '/docs/node-setup' },
   },
   {
     id: 'pool',

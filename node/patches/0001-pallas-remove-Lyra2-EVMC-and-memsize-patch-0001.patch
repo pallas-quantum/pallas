@@ -1,0 +1,2833 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Pallas <dev@pallas.re>
+Date: Fri, 4 Dec 2026 18:58:27 +0700
+Subject: [PATCH] pallas: remove Lyra2, EVMC and memsize (patch 0001)
+
+- consensus/lyra2: MintMe proof-of-work engine, unused by Pallas, needs cgo.
+- core/vm/evmc.go: external EVMC interpreters, unused, need cgo. Replaced
+  by stubs that panic if an external interpreter is requested; the
+  built-in interpreter is always used.
+- fjl/memsize debug handler: incompatible with Go >= 1.23 linkname rules
+  (upstream go-ethereum removed it as well).
+
+Builds with Go 1.27.4 and CGO_ENABLED=0.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ cmd/geth/main.go               |   1 -
+ cmd/utils/flags.go             |   8 +-
+ consensus/lyra2/Lyra2.c        | 224 ---------------
+ consensus/lyra2/Lyra2.h        |  54 ----
+ consensus/lyra2/Sponge.c       | 405 ---------------------------
+ consensus/lyra2/Sponge.h       | 103 -------
+ consensus/lyra2/api.go         |  97 -------
+ consensus/lyra2/consensus.go   | 488 ---------------------------------
+ consensus/lyra2/lyra2.go       | 160 -----------
+ consensus/lyra2/sealer.go      | 448 ------------------------------
+ consensus/lyra2/sealer_test.go |  94 -------
+ core/vm/evm.go                 |  15 +-
+ core/vm/evmc.go                | 425 +---------------------------
+ eth/backend.go                 |  11 +-
+ eth/ethconfig/config.go        |   5 +-
+ go.mod                         |   3 -
+ go.sum                         |   6 -
+ internal/debug/flags.go        |   3 -
+ 18 files changed, 13 insertions(+), 2537 deletions(-)
+ delete mode 100644 consensus/lyra2/Lyra2.c
+ delete mode 100644 consensus/lyra2/Lyra2.h
+ delete mode 100644 consensus/lyra2/Sponge.c
+ delete mode 100644 consensus/lyra2/Sponge.h
+ delete mode 100644 consensus/lyra2/api.go
+ delete mode 100644 consensus/lyra2/consensus.go
+ delete mode 100644 consensus/lyra2/lyra2.go
+ delete mode 100644 consensus/lyra2/sealer.go
+ delete mode 100644 consensus/lyra2/sealer_test.go
+
+diff --git a/cmd/geth/main.go b/cmd/geth/main.go
+index e099755..dc336f7 100644
+--- a/cmd/geth/main.go
++++ b/cmd/geth/main.go
+@@ -409,7 +409,6 @@ func geth(ctx *cli.Context) error {
+ // it unlocks any requested accounts, and starts the RPC/IPC interfaces and the
+ // miner.
+ func startNode(ctx *cli.Context, stack *node.Node, backend ethapi.Backend, isConsole bool) {
+-	debug.Memsize.Add("node", stack)
+ 
+ 	// Start up the node itself
+ 	utils.StartNode(ctx, stack, isConsole)
+diff --git a/cmd/utils/flags.go b/cmd/utils/flags.go
+index 7d24df6..8545bbb 100644
+--- a/cmd/utils/flags.go
++++ b/cmd/utils/flags.go
+@@ -41,7 +41,6 @@ import (
+ 	"github.com/ethereum/go-ethereum/common"
+ 	"github.com/ethereum/go-ethereum/common/fdlimit"
+ 	"github.com/ethereum/go-ethereum/consensus/ethash"
+-	"github.com/ethereum/go-ethereum/consensus/lyra2"
+ 
+ 	"github.com/ethereum/go-ethereum/core"
+ 	"github.com/ethereum/go-ethereum/core/rawdb"
+@@ -2542,11 +2541,6 @@ func MakeChain(ctx *cli.Context, stack *node.Node, readonly bool) (*core.BlockCh
+ 		ethashConfig.ECIP1099Block = gspec.GetEthashECIP1099Transition() // This will panic if the genesis config field is not nil.
+ 	}
+ 
+-	var lyra2Config *lyra2.Config
+-	if ctx.Bool(MintMeFlag.Name) {
+-		lyra2Config = &lyra2.Config{}
+-	}
+-
+ 	// Toggle PoW modes at user request.
+ 	if ctx.Bool(FakePoWFlag.Name) {
+ 		ethashConfig.PowMode = ethash.ModeFake
+@@ -2554,7 +2548,7 @@ func MakeChain(ctx *cli.Context, stack *node.Node, readonly bool) (*core.BlockCh
+ 		ethashConfig.PowMode = ethash.ModePoissonFake
+ 	}
+ 
+-	engine := ethconfig.CreateConsensusEngine(stack, &ethashConfig, cliqueConfig, lyra2Config, nil, false, chainDb)
++	engine := ethconfig.CreateConsensusEngine(stack, &ethashConfig, cliqueConfig, nil, false, chainDb)
+ 	if gcmode := ctx.String(GCModeFlag.Name); gcmode != gcModeFull && gcmode != gcModeArchive {
+ 		Fatalf("--%s must be either 'full' or 'archive'", GCModeFlag.Name)
+ 	}
+diff --git a/consensus/lyra2/Lyra2.c b/consensus/lyra2/Lyra2.c
+deleted file mode 100644
+index 936779d..0000000
+--- a/consensus/lyra2/Lyra2.c
++++ /dev/null
+@@ -1,224 +0,0 @@
+-/**
+- * Implementation of the Lyra2 Password Hashing Scheme (PHS).
+- *
+- * Author: The Lyra PHC team (http://www.lyra-kdf.net/) -- 2014.
+- *
+- * This software is hereby placed in the public domain.
+- *
+- * THIS SOFTWARE IS PROVIDED BY THE AUTHORS ''AS IS'' AND ANY EXPRESS
+- * OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+- * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+- * ARE DISCLAIMED. IN NO EVENT SHALL THE AUTHORS OR CONTRIBUTORS BE
+- * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+- * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+- * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+- * BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+- */
+-#include <stdio.h>
+-#include <stdlib.h>
+-#include <string.h>
+-#include <time.h>
+-
+-#include "Lyra2.h"
+-#include "Sponge.h"
+-
+-/**
+- * Executes Lyra2 based on the G function from Blake2b. This version supports passwords
+- * whose combined length is smaller than the size of the memory matrix, (i.e., (nRows x nCols x b) bits,
+- * where "b" is the underlying sponge's bitrate). In this implementation, the "basil" is composed by all
+- * integer parameters (treated as type "unsigned int") in the order they are provided, plus the value
+- * of nCols, (i.e., basil = kLen || pwdlen || saltlen || timeCost || nRows || nCols).
+- *
+- * @param K The derived key to be output by the algorithm
+- * @param kLen Desired key length
+- * @param pwd User password
+- * @param pwdlen Password length
+- * @param salt Salt
+- * @param timeCost Parameter to determine the processing time (T)
+- * @param nRows Number or rows of the memory matrix (R)
+- * @param nCols Number of columns of the memory matrix (C)
+- *
+- * @return 0 if the key is generated correctly; -1 if there is an error (usually due to lack of memory for allocation)
+- */
+-int LYRA2(void *ctx2, void *K, int64_t kLen, const void *pwd, int32_t pwdlen, int32_t tcost)
+-{
+-	struct LYRA2_ctx *ctx = ctx2;
+-	//============================= Basic variables ============================//
+-	int64_t row = 2; //index of row to be processed
+-	int64_t prev = 1; //index of prev (last row ever computed/modified)
+-	int64_t rowa = 0; //index of row* (a previous row, deterministically picked during Setup and randomly picked while Wandering)
+-	int64_t tau; //Time Loop iterator
+-	int64_t step = 1; //Visitation step (used during Setup and Wandering phases)
+-	int64_t window = 2; //Visitation window (used to define which rows can be revisited during Setup)
+-	int64_t gap = 1; //Modifier to the step, assuming the values 1 or -1
+-	int64_t i; //auxiliary iteration counter
+-	int64_t v64; // 64bit var for memcpy
+-	//==========================================================================/
+-
+-	//========== Initializing the Memory Matrix and pointers to it =============//
+-	//Tries to allocate enough space for the whole memory matrix
+-
+-	const int64_t ROW_LEN_INT64 = BLOCK_LEN_INT64 * NCOLS;
+-	const int64_t ROW_LEN_BYTES = ROW_LEN_INT64 * 8;
+-	// for Lyra2REv2, nCols = 4, v1 was using 8
+-	const int64_t BLOCK_LEN = (NCOLS == 4) ? BLOCK_LEN_BLAKE2_SAFE_INT64 : BLOCK_LEN_BLAKE2_SAFE_BYTES;
+-
+-	size_t sz = (size_t)ROW_LEN_BYTES * NROWS;
+-	memset(ctx->wholeMatrix, 0, sz);
+-
+-	//============= Getting the password + basil padded with 10*1 ===============//
+-	//OBS.:The memory matrix will temporarily hold the password: not for saving memory,
+-	//but this ensures that the password copied locally will be overwritten as soon as possible
+-
+-	//First, we clean enough blocks for the password, basil and padding
+-	int64_t nBlocksInput = ((pwdlen + 6 * sizeof(uint64_t)) / BLOCK_LEN_BLAKE2_SAFE_BYTES) + 1;
+-
+-	byte *ptrByte = (byte*) ctx->wholeMatrix;
+-
+-	//Prepends the password
+-	memcpy(ptrByte, pwd, pwdlen);
+-	ptrByte += pwdlen;
+-	memset(ptrByte, 0, (size_t) (nBlocksInput * BLOCK_LEN_BLAKE2_SAFE_BYTES - pwdlen));
+-
+-	//Concatenates the basil: every integer passed as parameter, in the order they are provided by the interface
+-	memcpy(ptrByte, &kLen, sizeof(int64_t));
+-	ptrByte += sizeof(uint64_t);
+-	v64 = pwdlen;
+-	memcpy(ptrByte, &v64, sizeof(int64_t));
+-	ptrByte += sizeof(uint64_t);
+-	v64 = 0; // saltlen
+-	memcpy(ptrByte, &v64, sizeof(int64_t));
+-	ptrByte += sizeof(uint64_t);
+-	v64 = tcost;
+-	memcpy(ptrByte, &v64, sizeof(int64_t));
+-	ptrByte += sizeof(uint64_t);
+-	v64 = NROWS;
+-	memcpy(ptrByte, &v64, sizeof(int64_t));
+-	ptrByte += sizeof(uint64_t);
+-	v64 = NCOLS;
+-	memcpy(ptrByte, &v64, sizeof(int64_t));
+-	ptrByte += sizeof(uint64_t);
+-
+-	//Now comes the padding
+-	*ptrByte = 0x80; //first byte of padding: right after the password
+-	ptrByte = (byte*) ctx->wholeMatrix; //resets the pointer to the start of the memory matrix
+-	ptrByte += nBlocksInput * BLOCK_LEN_BLAKE2_SAFE_BYTES - 1; //sets the pointer to the correct position: end of incomplete block
+-	*ptrByte ^= 0x01; //last byte of padding: at the end of the last incomplete block
+-	//==========================================================================/
+-
+-	//======================= Initializing the Sponge State ====================//
+-	//Sponge state: 16 uint64_t, BLOCK_LEN_INT64 words of them for the bitrate (b) and the remainder for the capacity (c)
+-	uint64_t state[16];
+-	initState(state);
+-	//==========================================================================/
+-
+-	//================================ Setup Phase =============================//
+-	//Absorbing salt, password and basil: this is the only place in which the block length is hard-coded to 512 bits
+-	uint64_t *ptrWord = ctx->wholeMatrix;
+-	for (i = 0; i < nBlocksInput; i++) {
+-		absorbBlockBlake2Safe(state, ptrWord); //absorbs each block of pad(pwd || salt || basil)
+-		ptrWord += BLOCK_LEN; //goes to next block of pad(pwd || salt || basil)
+-	}
+-
+-	//Initializes M[0] and M[1]
+-	reducedSqueezeRow0(state, memMatrix(0)); //The locally copied password is most likely overwritten here
+-
+-	reducedDuplexRow1(state, memMatrix(0), memMatrix(1));
+-
+-	do {
+-		//M[row] = rand; //M[row*] = M[row*] XOR rotW(rand)
+-
+-		reducedDuplexRowSetup(state, memMatrix(prev), memMatrix(rowa), memMatrix(row));
+-
+-		//updates the value of row* (deterministically picked during Setup))
+-		rowa = (rowa + step) & (window - 1);
+-		__builtin_prefetch((uint64_t*)(memMatrix(rowa))+0);
+-		__builtin_prefetch((uint64_t*)(memMatrix(rowa))+4);
+-		__builtin_prefetch((uint64_t*)(memMatrix(rowa))+8);
+-		//update prev: it now points to the last row ever computed
+-		prev = row;
+-		//updates row: goes to the next row to be computed
+-		row++;
+-
+-		//Checks if all rows in the window where visited.
+-		if (rowa == 0) {
+-			step = window + gap; //changes the step: approximately doubles its value
+-			window *= 2; //doubles the size of the re-visitation window
+-			gap = -gap; //inverts the modifier to the step
+-		}
+-
+-	} while (row < NROWS);
+-	//==========================================================================/
+-
+-	//============================ Wandering Phase =============================//
+-	row = 0; //Resets the visitation to the first row of the memory matrix
+-	for (tau = 1; tau <= tcost; tau++) {
+-		//Step is approximately half the number of all rows of the memory matrix for an odd tau; otherwise, it is -1
+-		step = (tau % 2 == 0) ? -1 : NROWS / 2 - 1;
+-		do {
+-			//Selects a pseudorandom index row*
+-			//------------------------------------------------------------------------------------------
+-			rowa = state[0] & (unsigned int)(NROWS-1);  //(USE THIS IF NROWS IS A POWER OF 2)
+-			//rowa = state[0] % NROWS; //(USE THIS FOR THE "GENERIC" CASE)
+-			//------------------------------------------------------------------------------------------
+-			__builtin_prefetch((uint64_t*)(memMatrix(rowa))+0);
+-			__builtin_prefetch((uint64_t*)(memMatrix(rowa))+4);
+-			__builtin_prefetch((uint64_t*)(memMatrix(rowa))+8);
+-
+-			//Performs a reduced-round duplexing operation over M[row*] XOR M[prev], updating both M[row*] and M[row]
+-			reducedDuplexRow(state, memMatrix(prev), memMatrix(rowa), memMatrix(row), ctx);
+-
+-			//update prev: it now points to the last row ever computed
+-			prev = row;
+-
+-			//updates row: goes to the next row to be computed
+-			//------------------------------------------------------------------------------------------
+-			row = (row + step) & (unsigned int)(NROWS-1); //(USE THIS IF NROWS IS A POWER OF 2)
+-			//row = (row + step) % NROWS; //(USE THIS FOR THE "GENERIC" CASE)
+-			//------------------------------------------------------------------------------------------
+-			int64_t nrow = (row + step) & (unsigned int)(NROWS-1); //(USE THIS IF NROWS IS A POWER OF 2)
+-			__builtin_prefetch((uint64_t*)(memMatrix(nrow))+0);
+-			__builtin_prefetch((uint64_t*)(memMatrix(nrow))+4);
+-			__builtin_prefetch((uint64_t*)(memMatrix(nrow))+8);
+-
+-		} while (row != 0);
+-	}
+-
+-	//============================ Wrap-up Phase ===============================//
+-	//Absorbs the last block of the memory matrix
+-	absorbBlock(state, memMatrix(rowa));
+-
+-	//Squeezes the key
+-	squeeze(state, K, (unsigned int) kLen);
+-
+-	return 0;
+-}
+-
+-void *LYRA2_create(void)
+-{
+-	struct LYRA2_ctx *ctx = malloc(sizeof(struct LYRA2_ctx));
+-
+-	const int64_t ROW_LEN_INT64 = BLOCK_LEN_INT64 * NCOLS;
+-	const int64_t ROW_LEN_BYTES = ROW_LEN_INT64 * 8;
+-
+-	size_t sz = (size_t)ROW_LEN_BYTES * NROWS;
+-	ctx->wholeMatrix = malloc(sz);
+-	if (ctx->wholeMatrix == NULL) {
+-		free(ctx);
+-		return NULL;
+-	}
+-
+-	return ctx;
+-}
+-
+-void LYRA2_destroy(void *c)
+-{
+-	struct LYRA2_ctx *ctx = c;
+-	if (ctx) {
+-		if (ctx->wholeMatrix) free(ctx->wholeMatrix);
+-		free(ctx);
+-	}
+-}
+diff --git a/consensus/lyra2/Lyra2.h b/consensus/lyra2/Lyra2.h
+deleted file mode 100644
+index ee8cd06..0000000
+--- a/consensus/lyra2/Lyra2.h
++++ /dev/null
+@@ -1,54 +0,0 @@
+-/**
+- * Header file for the Lyra2 Password Hashing Scheme (PHS).
+- *
+- * Author: The Lyra PHC team (http://www.lyra-kdf.net/) -- 2014.
+- *
+- * This software is hereby placed in the public domain.
+- *
+- * THIS SOFTWARE IS PROVIDED BY THE AUTHORS ''AS IS'' AND ANY EXPRESS
+- * OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+- * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+- * ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHORS OR CONTRIBUTORS BE
+- * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+- * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+- * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+- * BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+- */
+-#ifndef LYRA2_H_
+-#define LYRA2_H_
+-
+-#include <stdint.h>
+-
+-typedef unsigned char byte;
+-
+-struct LYRA2_ctx {
+-    uint64_t *wholeMatrix;
+-};
+-
+-//Block length required so Blake2's Initialization Vector (IV) is not overwritten (THIS SHOULD NOT BE MODIFIED)
+-#define BLOCK_LEN_BLAKE2_SAFE_INT64 8                                   //512 bits (=64 bytes, =8 uint64_t)
+-#define BLOCK_LEN_BLAKE2_SAFE_BYTES (BLOCK_LEN_BLAKE2_SAFE_INT64 * 8)   //same as above, in bytes
+-
+-
+-#ifdef BLOCK_LEN_BITS
+-        #define BLOCK_LEN_INT64 (BLOCK_LEN_BITS/64)      //Block length: 768 bits (=96 bytes, =12 uint64_t)
+-        #define BLOCK_LEN_BYTES (BLOCK_LEN_BITS/8)       //Block length, in bytes
+-#else   //default block lenght: 768 bits
+-        #define BLOCK_LEN_INT64 12                       //Block length: 768 bits (=96 bytes, =12 uint64_t)
+-        #define BLOCK_LEN_BYTES (BLOCK_LEN_INT64 * 8)    //Block length, in bytes
+-#endif
+-
+-#define NROWS 16384
+-#define NCOLS 4
+-#define LYRA2_MEMSIZE (BLOCK_LEN_INT64 * NCOLS * 8 * NROWS)
+-
+-#define memMatrix(x)  (&ctx->wholeMatrix[x * BLOCK_LEN_INT64 * NCOLS])
+-
+-int LYRA2(void *ctx2, void *K, int64_t kLen, const void *pwd, int32_t pwdlen, int32_t tcost);
+-void *LYRA2_create(void);
+-void LYRA2_destroy(void *c);
+-
+-#endif /* LYRA2_H_ */
+diff --git a/consensus/lyra2/Sponge.c b/consensus/lyra2/Sponge.c
+deleted file mode 100644
+index d577c4d..0000000
+--- a/consensus/lyra2/Sponge.c
++++ /dev/null
+@@ -1,405 +0,0 @@
+-/**
+- * A simple implementation of Blake2b's internal permutation
+- * in the form of a sponge.
+- *
+- * Author: The Lyra PHC team (http://www.lyra-kdf.net/) -- 2014.
+- *
+- * This software is hereby placed in the public domain.
+- *
+- * THIS SOFTWARE IS PROVIDED BY THE AUTHORS ''AS IS'' AND ANY EXPRESS
+- * OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+- * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+- * ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHORS OR CONTRIBUTORS BE
+- * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+- * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+- * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+- * BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+- */
+-#include <string.h>
+-#include <stdio.h>
+-#include <time.h>
+-#include "Sponge.h"
+-#include "Lyra2.h"
+-
+-/**
+- * Initializes the Sponge State. The first 512 bits are set to zeros and the remainder
+- * receive Blake2b's IV as per Blake2b's specification. <b>Note:</b> Even though sponges
+- * typically have their internal state initialized with zeros, Blake2b's G function
+- * has a fixed point: if the internal state and message are both filled with zeros. the
+- * resulting permutation will always be a block filled with zeros; this happens because
+- * Blake2b does not use the constants originally employed in Blake2 inside its G function,
+- * relying on the IV for avoiding possible fixed points.
+- *
+- * @param state         The 1024-bit array to be initialized
+- */
+-void initState(uint64_t state[/*16*/]) {
+-	//First 512 bis are zeros
+-	memset(state, 0, 64);
+-	//Remainder BLOCK_LEN_BLAKE2_SAFE_BYTES are reserved to the IV
+-	state[8] = blake2b_IV[0];
+-	state[9] = blake2b_IV[1];
+-	state[10] = blake2b_IV[2];
+-	state[11] = blake2b_IV[3];
+-	state[12] = blake2b_IV[4];
+-	state[13] = blake2b_IV[5];
+-	state[14] = blake2b_IV[6];
+-	state[15] = blake2b_IV[7];
+-}
+-
+-/**
+- * Execute Blake2b's G function, with all 12 rounds.
+- *
+- * @param v     A 1024-bit (16 uint64_t) array to be processed by Blake2b's G function
+- */
+-__inline static void blake2bLyra(uint64_t *v) {
+-	ROUND_LYRA(0);
+-	ROUND_LYRA(1);
+-	ROUND_LYRA(2);
+-	ROUND_LYRA(3);
+-	ROUND_LYRA(4);
+-	ROUND_LYRA(5);
+-	ROUND_LYRA(6);
+-	ROUND_LYRA(7);
+-	ROUND_LYRA(8);
+-	ROUND_LYRA(9);
+-	ROUND_LYRA(10);
+-	ROUND_LYRA(11);
+-}
+-
+-/**
+- * Executes a reduced version of Blake2b's G function with only one round
+- * @param v     A 1024-bit (16 uint64_t) array to be processed by Blake2b's G function
+- */
+-__inline static void reducedBlake2bLyra(uint64_t *v) {
+-	ROUND_LYRA(0);
+-}
+-
+-__inline static void reducedBlake2bLyraPrefetch(uint64_t *v, struct LYRA2_ctx *ctx) {
+-	ROUND_LYRA_PREFETCH(0);
+-}
+-
+-
+-/**
+- * Performs a squeeze operation, using Blake2b's G function as the
+- * internal permutation
+- *
+- * @param state      The current state of the sponge
+- * @param out        Array that will receive the data squeezed
+- * @param len        The number of bytes to be squeezed into the "out" array
+- */
+-void squeeze(uint64_t *state, byte *out, unsigned int len)
+-{
+-	int fullBlocks = len / BLOCK_LEN_BYTES;
+-	byte *ptr = out;
+-	int i;
+-	//Squeezes full blocks
+-	for (i = 0; i < fullBlocks; i++) {
+-		memcpy(ptr, state, BLOCK_LEN_BYTES);
+-		blake2bLyra(state);
+-		ptr += BLOCK_LEN_BYTES;
+-	}
+-
+-	//Squeezes remaining bytes
+-	memcpy(ptr, state, (len % BLOCK_LEN_BYTES));
+-}
+-
+-/**
+- * Performs an absorb operation for a single block (BLOCK_LEN_INT64 words
+- * of type uint64_t), using Blake2b's G function as the internal permutation
+- *
+- * @param state The current state of the sponge
+- * @param in    The block to be absorbed (BLOCK_LEN_INT64 words)
+- */
+-void absorbBlock(uint64_t *state, const uint64_t *in)
+-{
+-	//XORs the first BLOCK_LEN_INT64 words of "in" with the current state
+-	state[0] ^= in[0];
+-	state[1] ^= in[1];
+-	state[2] ^= in[2];
+-	state[3] ^= in[3];
+-	state[4] ^= in[4];
+-	state[5] ^= in[5];
+-	state[6] ^= in[6];
+-	state[7] ^= in[7];
+-	state[8] ^= in[8];
+-	state[9] ^= in[9];
+-	state[10] ^= in[10];
+-	state[11] ^= in[11];
+-
+-	//Applies the transformation f to the sponge's state
+-	blake2bLyra(state);
+-}
+-
+-/**
+- * Performs an absorb operation for a single block (BLOCK_LEN_BLAKE2_SAFE_INT64
+- * words of type uint64_t), using Blake2b's G function as the internal permutation
+- *
+- * @param state The current state of the sponge
+- * @param in    The block to be absorbed (BLOCK_LEN_BLAKE2_SAFE_INT64 words)
+- */
+-void absorbBlockBlake2Safe(uint64_t *state, const uint64_t *in)
+-{
+-	//XORs the first BLOCK_LEN_BLAKE2_SAFE_INT64 words of "in" with the current state
+-
+-	state[0] ^= in[0];
+-	state[1] ^= in[1];
+-	state[2] ^= in[2];
+-	state[3] ^= in[3];
+-	state[4] ^= in[4];
+-	state[5] ^= in[5];
+-	state[6] ^= in[6];
+-	state[7] ^= in[7];
+-
+-	//Applies the transformation f to the sponge's state
+-	blake2bLyra(state);
+-}
+-
+-/**
+- * Performs a reduced squeeze operation for a single row, from the highest to
+- * the lowest index, using the reduced-round Blake2b's G function as the
+- * internal permutation
+- *
+- * @param state     The current state of the sponge
+- * @param rowOut    Row to receive the data squeezed
+- */
+-void reducedSqueezeRow0(uint64_t* state, uint64_t* rowOut)
+-{
+-	uint64_t* ptrWord = rowOut + (NCOLS-1)*BLOCK_LEN_INT64; //In Lyra2: pointer to M[0][C-1]
+-	unsigned int i;
+-	//M[row][C-1-col] = H.reduced_squeeze()
+-	for (i = 0; i < NCOLS; i++) {
+-		ptrWord[0] = state[0];
+-		ptrWord[1] = state[1];
+-		ptrWord[2] = state[2];
+-		ptrWord[3] = state[3];
+-		ptrWord[4] = state[4];
+-		ptrWord[5] = state[5];
+-		ptrWord[6] = state[6];
+-		ptrWord[7] = state[7];
+-		ptrWord[8] = state[8];
+-		ptrWord[9] = state[9];
+-		ptrWord[10] = state[10];
+-		ptrWord[11] = state[11];
+-
+-		//Goes to next block (column) that will receive the squeezed data
+-		ptrWord -= BLOCK_LEN_INT64;
+-
+-		//Applies the reduced-round transformation f to the sponge's state
+-		reducedBlake2bLyra(state);
+-	}
+-}
+-
+-/**
+- * Performs a reduced duplex operation for a single row, from the highest to
+- * the lowest index, using the reduced-round Blake2b's G function as the
+- * internal permutation
+- *
+- * @param state		The current state of the sponge
+- * @param rowIn		Row to feed the sponge
+- * @param rowOut	Row to receive the sponge's output
+- */
+-void reducedDuplexRow1(uint64_t *state, uint64_t *rowIn, uint64_t *rowOut)
+-{
+-	uint64_t* ptrWordIn = rowIn;				//In Lyra2: pointer to prev
+-	uint64_t* ptrWordOut = rowOut + (NCOLS-1)*BLOCK_LEN_INT64; //In Lyra2: pointer to row
+-	unsigned int i;
+-
+-	for (i = 0; i < NCOLS; i++) {
+-
+-		//Absorbing "M[prev][col]"
+-		state[0]  ^= (ptrWordIn[0]);
+-		state[1]  ^= (ptrWordIn[1]);
+-		state[2]  ^= (ptrWordIn[2]);
+-		state[3]  ^= (ptrWordIn[3]);
+-		state[4]  ^= (ptrWordIn[4]);
+-		state[5]  ^= (ptrWordIn[5]);
+-		state[6]  ^= (ptrWordIn[6]);
+-		state[7]  ^= (ptrWordIn[7]);
+-		state[8]  ^= (ptrWordIn[8]);
+-		state[9]  ^= (ptrWordIn[9]);
+-		state[10] ^= (ptrWordIn[10]);
+-		state[11] ^= (ptrWordIn[11]);
+-
+-		//Applies the reduced-round transformation f to the sponge's state
+-		reducedBlake2bLyra(state);
+-
+-		//M[row][C-1-col] = M[prev][col] XOR rand
+-		ptrWordOut[0] = ptrWordIn[0]  ^ state[0];
+-		ptrWordOut[1] = ptrWordIn[1]  ^ state[1];
+-		ptrWordOut[2] = ptrWordIn[2]  ^ state[2];
+-		ptrWordOut[3] = ptrWordIn[3]  ^ state[3];
+-		ptrWordOut[4] = ptrWordIn[4]  ^ state[4];
+-		ptrWordOut[5] = ptrWordIn[5]  ^ state[5];
+-		ptrWordOut[6] = ptrWordIn[6]  ^ state[6];
+-		ptrWordOut[7] = ptrWordIn[7]  ^ state[7];
+-		ptrWordOut[8] = ptrWordIn[8]  ^ state[8];
+-		ptrWordOut[9] = ptrWordIn[9]  ^ state[9];
+-		ptrWordOut[10] = ptrWordIn[10] ^ state[10];
+-		ptrWordOut[11] = ptrWordIn[11] ^ state[11];
+-
+-		//Input: next column (i.e., next block in sequence)
+-		ptrWordIn += BLOCK_LEN_INT64;
+-		//Output: goes to previous column
+-		ptrWordOut -= BLOCK_LEN_INT64;
+-	}
+-}
+-
+-/**
+- * Performs a duplexing operation over "M[rowInOut][col] [+] M[rowIn][col]" (i.e.,
+- * the wordwise addition of two columns, ignoring carries between words). The
+- * output of this operation, "rand", is then used to make
+- * "M[rowOut][(N_COLS-1)-col] = M[rowIn][col] XOR rand" and
+- * "M[rowInOut][col] =  M[rowInOut][col] XOR rotW(rand)", where rotW is a 64-bit
+- * rotation to the left and N_COLS is a system parameter.
+- *
+- * @param state          The current state of the sponge
+- * @param rowIn          Row used only as input
+- * @param rowInOut       Row used as input and to receive output after rotation
+- * @param rowOut         Row receiving the output
+- *
+- */
+-void reducedDuplexRowSetup(uint64_t *state, uint64_t *rowIn, uint64_t *rowInOut, uint64_t *rowOut)
+-{
+-	uint64_t* ptrWordIn = rowIn;				//In Lyra2: pointer to prev
+-	uint64_t* ptrWordInOut = rowInOut;				//In Lyra2: pointer to row*
+-	uint64_t* ptrWordOut = rowOut + (NCOLS-1)*BLOCK_LEN_INT64; //In Lyra2: pointer to row
+-	unsigned int i;
+-
+-	for (i = 0; i < NCOLS; i++) {
+-
+-		//Absorbing "M[prev] [+] M[row*]"
+-		state[0]  ^= (ptrWordIn[0]  + ptrWordInOut[0]);
+-		state[1]  ^= (ptrWordIn[1]  + ptrWordInOut[1]);
+-		state[2]  ^= (ptrWordIn[2]  + ptrWordInOut[2]);
+-		state[3]  ^= (ptrWordIn[3]  + ptrWordInOut[3]);
+-		state[4]  ^= (ptrWordIn[4]  + ptrWordInOut[4]);
+-		state[5]  ^= (ptrWordIn[5]  + ptrWordInOut[5]);
+-		state[6]  ^= (ptrWordIn[6]  + ptrWordInOut[6]);
+-		state[7]  ^= (ptrWordIn[7]  + ptrWordInOut[7]);
+-		state[8]  ^= (ptrWordIn[8]  + ptrWordInOut[8]);
+-		state[9]  ^= (ptrWordIn[9]  + ptrWordInOut[9]);
+-		state[10] ^= (ptrWordIn[10] + ptrWordInOut[10]);
+-		state[11] ^= (ptrWordIn[11] + ptrWordInOut[11]);
+-
+-		//Applies the reduced-round transformation f to the sponge's state
+-		reducedBlake2bLyra(state);
+-
+-		//M[row][col] = M[prev][col] XOR rand
+-		ptrWordOut[0] = ptrWordIn[0]  ^ state[0];
+-		ptrWordOut[1] = ptrWordIn[1]  ^ state[1];
+-		ptrWordOut[2] = ptrWordIn[2]  ^ state[2];
+-		ptrWordOut[3] = ptrWordIn[3]  ^ state[3];
+-		ptrWordOut[4] = ptrWordIn[4]  ^ state[4];
+-		ptrWordOut[5] = ptrWordIn[5]  ^ state[5];
+-		ptrWordOut[6] = ptrWordIn[6]  ^ state[6];
+-		ptrWordOut[7] = ptrWordIn[7]  ^ state[7];
+-		ptrWordOut[8] = ptrWordIn[8]  ^ state[8];
+-		ptrWordOut[9] = ptrWordIn[9]  ^ state[9];
+-		ptrWordOut[10] = ptrWordIn[10] ^ state[10];
+-		ptrWordOut[11] = ptrWordIn[11] ^ state[11];
+-
+-		//M[row*][col] = M[row*][col] XOR rotW(rand)
+-		ptrWordInOut[0]  ^= state[11];
+-		ptrWordInOut[1]  ^= state[0];
+-		ptrWordInOut[2]  ^= state[1];
+-		ptrWordInOut[3]  ^= state[2];
+-		ptrWordInOut[4]  ^= state[3];
+-		ptrWordInOut[5]  ^= state[4];
+-		ptrWordInOut[6]  ^= state[5];
+-		ptrWordInOut[7]  ^= state[6];
+-		ptrWordInOut[8]  ^= state[7];
+-		ptrWordInOut[9]  ^= state[8];
+-		ptrWordInOut[10] ^= state[9];
+-		ptrWordInOut[11] ^= state[10];
+-
+-		//Inputs: next column (i.e., next block in sequence)
+-		ptrWordInOut += BLOCK_LEN_INT64;
+-		ptrWordIn += BLOCK_LEN_INT64;
+-		//Output: goes to previous column
+-		ptrWordOut -= BLOCK_LEN_INT64;
+-	}
+-}
+-
+-/**
+- * Performs a duplexing operation over "M[rowInOut][col] [+] M[rowIn][col]" (i.e.,
+- * the wordwise addition of two columns, ignoring carries between words). The
+- * output of this operation, "rand", is then used to make
+- * "M[rowOut][col] = M[rowOut][col] XOR rand" and
+- * "M[rowInOut][col] =  M[rowInOut][col] XOR rotW(rand)", where rotW is a 64-bit
+- * rotation to the left.
+- *
+- * @param state          The current state of the sponge
+- * @param rowIn          Row used only as input
+- * @param rowInOut       Row used as input and to receive output after rotation
+- * @param rowOut         Row receiving the output
+- *
+- */
+-void reducedDuplexRow(uint64_t *state, uint64_t *rowIn, uint64_t *rowInOut, uint64_t *rowOut, struct LYRA2_ctx *ctx)
+-{
+-	uint64_t* ptrWordInOut = rowInOut; //In Lyra2: pointer to row*
+-	uint64_t* ptrWordIn = rowIn; //In Lyra2: pointer to prev
+-	uint64_t* ptrWordOut = rowOut; //In Lyra2: pointer to row
+-	unsigned int i;
+-
+-	for (i = 0; i < NCOLS; i++) {
+-
+-		//Absorbing "M[prev] [+] M[row*]"
+-		state[0]  ^= (ptrWordIn[0]  + ptrWordInOut[0]);
+-		state[1]  ^= (ptrWordIn[1]  + ptrWordInOut[1]);
+-		state[2]  ^= (ptrWordIn[2]  + ptrWordInOut[2]);
+-		state[3]  ^= (ptrWordIn[3]  + ptrWordInOut[3]);
+-		state[4]  ^= (ptrWordIn[4]  + ptrWordInOut[4]);
+-		state[5]  ^= (ptrWordIn[5]  + ptrWordInOut[5]);
+-		state[6]  ^= (ptrWordIn[6]  + ptrWordInOut[6]);
+-		state[7]  ^= (ptrWordIn[7]  + ptrWordInOut[7]);
+-		state[8]  ^= (ptrWordIn[8]  + ptrWordInOut[8]);
+-		state[9]  ^= (ptrWordIn[9]  + ptrWordInOut[9]);
+-		state[10] ^= (ptrWordIn[10] + ptrWordInOut[10]);
+-		state[11] ^= (ptrWordIn[11] + ptrWordInOut[11]);
+-
+-		//Applies the reduced-round transformation f to the sponge's state
+-		if(i == NCOLS-1) {
+-			reducedBlake2bLyraPrefetch(state, ctx);
+-		} else {
+-			reducedBlake2bLyra(state);
+-		}
+-
+-		//M[rowOut][col] = M[rowOut][col] XOR rand
+-		ptrWordOut[0] ^= state[0];
+-		ptrWordOut[1] ^= state[1];
+-		ptrWordOut[2] ^= state[2];
+-		ptrWordOut[3] ^= state[3];
+-		ptrWordOut[4] ^= state[4];
+-		ptrWordOut[5] ^= state[5];
+-		ptrWordOut[6] ^= state[6];
+-		ptrWordOut[7] ^= state[7];
+-		ptrWordOut[8] ^= state[8];
+-		ptrWordOut[9] ^= state[9];
+-		ptrWordOut[10] ^= state[10];
+-		ptrWordOut[11] ^= state[11];
+-
+-		//M[rowInOut][col] = M[rowInOut][col] XOR rotW(rand)
+-		ptrWordInOut[0] ^= state[11];
+-		ptrWordInOut[1] ^= state[0];
+-		ptrWordInOut[2] ^= state[1];
+-		ptrWordInOut[3] ^= state[2];
+-		ptrWordInOut[4] ^= state[3];
+-		ptrWordInOut[5] ^= state[4];
+-		ptrWordInOut[6] ^= state[5];
+-		ptrWordInOut[7] ^= state[6];
+-		ptrWordInOut[8] ^= state[7];
+-		ptrWordInOut[9] ^= state[8];
+-		ptrWordInOut[10] ^= state[9];
+-		ptrWordInOut[11] ^= state[10];
+-
+-		//Goes to next block
+-		ptrWordOut += BLOCK_LEN_INT64;
+-		ptrWordInOut += BLOCK_LEN_INT64;
+-		ptrWordIn += BLOCK_LEN_INT64;
+-	}
+-}
+-
+-////////////////////////////////////////////////////////////////////////////////////////////////
+diff --git a/consensus/lyra2/Sponge.h b/consensus/lyra2/Sponge.h
+deleted file mode 100644
+index 76b8892..0000000
+--- a/consensus/lyra2/Sponge.h
++++ /dev/null
+@@ -1,103 +0,0 @@
+-/**
+- * Header file for Blake2b's internal permutation in the form of a sponge.
+- * This code is based on the original Blake2b's implementation provided by
+- * Samuel Neves (https://blake2.net/)
+- *
+- * Author: The Lyra PHC team (http://www.lyra-kdf.net/) -- 2014.
+- *
+- * This software is hereby placed in the public domain.
+- *
+- * THIS SOFTWARE IS PROVIDED BY THE AUTHORS ''AS IS'' AND ANY EXPRESS
+- * OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+- * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+- * ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHORS OR CONTRIBUTORS BE
+- * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+- * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+- * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+- * BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+- */
+-#ifndef SPONGE_H_
+-#define SPONGE_H_
+-
+-#include <stdint.h>
+-
+-struct LYRA2_ctx;
+-
+-/* Blake2b IV Array */
+-static const uint64_t blake2b_IV[8] =
+-{
+-	0x6a09e667f3bcc908ULL, 0xbb67ae8584caa73bULL,
+-	0x3c6ef372fe94f82bULL, 0xa54ff53a5f1d36f1ULL,
+-	0x510e527fade682d1ULL, 0x9b05688c2b3e6c1fULL,
+-	0x1f83d9abfb41bd6bULL, 0x5be0cd19137e2179ULL
+-};
+-
+-/* Blake2b's rotation */
+-static __inline uint64_t rotr64(const uint64_t w, const unsigned c) {
+-#ifdef _MSC_VER
+-	return _rotr64(w, c);
+-#else
+-	return ( w >> c ) | ( w << ( 64 - c ) );
+-#endif
+-}
+-
+-/* Blake2b's G function */
+-#define G(r,i,a,b,c,d) do { \
+-	a = a + b; \
+-	d = rotr64(d ^ a, 32); \
+-	c = c + d; \
+-	b = rotr64(b ^ c, 24); \
+-	a = a + b; \
+-	d = rotr64(d ^ a, 16); \
+-	c = c + d; \
+-	b = rotr64(b ^ c, 63); \
+-  } while(0)
+-
+-
+-/*One Round of the Blake2b's compression function*/
+-#define ROUND_LYRA(r) \
+-	G(r,0,v[ 0],v[ 4],v[ 8],v[12]); \
+-	G(r,1,v[ 1],v[ 5],v[ 9],v[13]); \
+-	G(r,2,v[ 2],v[ 6],v[10],v[14]); \
+-	G(r,3,v[ 3],v[ 7],v[11],v[15]); \
+-	G(r,4,v[ 0],v[ 5],v[10],v[15]); \
+-	G(r,5,v[ 1],v[ 6],v[11],v[12]); \
+-	G(r,6,v[ 2],v[ 7],v[ 8],v[13]); \
+-	G(r,7,v[ 3],v[ 4],v[ 9],v[14]);
+-
+-#define ROUND_LYRA_PREFETCH(r) \
+-	G(r,0,v[ 0],v[ 4],v[ 8],v[12]); \
+-	G(r,1,v[ 1],v[ 5],v[ 9],v[13]); \
+-	G(r,2,v[ 2],v[ 6],v[10],v[14]); \
+-	G(r,3,v[ 3],v[ 7],v[11],v[15]); \
+-	G(r,4,v[ 0],v[ 5],v[10],v[15]); \
+-	{ \
+-		const int64_t rowa = v[0] & (unsigned int)(NROWS-1); \
+-		__builtin_prefetch((uint64_t*)(memMatrix(rowa)+0)); \
+-		__builtin_prefetch((uint64_t*)(memMatrix(rowa)+4)); \
+-		__builtin_prefetch((uint64_t*)(memMatrix(rowa)+8)); \
+-	} \
+-	G(r,5,v[ 1],v[ 6],v[11],v[12]); \
+-	G(r,6,v[ 2],v[ 7],v[ 8],v[13]); \
+-	G(r,7,v[ 3],v[ 4],v[ 9],v[14]);
+-
+-//---- Housekeeping
+-void initState(uint64_t state[/*16*/]);
+-
+-//---- Squeezes
+-void squeeze(uint64_t *state, unsigned char *out, unsigned int len);
+-void reducedSqueezeRow0(uint64_t* state, uint64_t* row);
+-
+-//---- Absorbs
+-void absorbBlock(uint64_t *state, const uint64_t *in);
+-void absorbBlockBlake2Safe(uint64_t *state, const uint64_t *in);
+-
+-//---- Duplexes
+-void reducedDuplexRow1(uint64_t *state, uint64_t *rowIn, uint64_t *rowOut);
+-void reducedDuplexRowSetup(uint64_t *state, uint64_t *rowIn, uint64_t *rowInOut, uint64_t *rowOut);
+-void reducedDuplexRow(uint64_t *state, uint64_t *rowIn, uint64_t *rowInOut, uint64_t *rowOut, struct LYRA2_ctx *ctx);
+-
+-#endif /* SPONGE_H_ */
+diff --git a/consensus/lyra2/api.go b/consensus/lyra2/api.go
+deleted file mode 100644
+index b423427..0000000
+--- a/consensus/lyra2/api.go
++++ /dev/null
+@@ -1,97 +0,0 @@
+-package lyra2
+-
+-import (
+-	"errors"
+-
+-	"github.com/ethereum/go-ethereum/common"
+-	"github.com/ethereum/go-ethereum/common/hexutil"
+-	"github.com/ethereum/go-ethereum/core/types"
+-)
+-
+-var errLyra2Stopped = errors.New("lyra2 stopped")
+-
+-// API exposes lyra2 related methods for the RPC interface.
+-type API struct {
+-	lyra2 *Lyra2
+-}
+-
+-// GetWork returns a work package for external miner.
+-//
+-// The work package consists of 3 strings:
+-//
+-//	result[0], 32 bytes hex encoded current block header pow-hash
+-//	result[1], hex encoded header
+-//	result[2], 32 bytes hex encoded boundary condition ("target"), 2^256/difficulty
+-//	result[3], hex encoded block number
+-func (api *API) GetWork() ([4]string, error) {
+-	if api.lyra2.remote == nil {
+-		return [4]string{}, errors.New("not supported")
+-	}
+-
+-	var (
+-		workCh = make(chan [4]string, 1)
+-		errc   = make(chan error, 1)
+-	)
+-	select {
+-	case api.lyra2.remote.fetchWorkCh <- &sealWork{errc: errc, res: workCh}:
+-	case <-api.lyra2.remote.exitCh:
+-		return [4]string{}, errLyra2Stopped
+-	}
+-	select {
+-	case work := <-workCh:
+-		return work, nil
+-	case err := <-errc:
+-		return [4]string{}, err
+-	}
+-}
+-
+-// SubmitWork can be used by external miner to submit their POW solution.
+-// It returns an indication if the work was accepted.
+-// Note either an invalid solution, a stale work a non-existent work will return false.
+-func (api *API) SubmitWork(nonce types.BlockNonce, hash, digest common.Hash) bool {
+-	if api.lyra2.remote == nil {
+-		return false
+-	}
+-
+-	var errc = make(chan error, 1)
+-	select {
+-	case api.lyra2.remote.submitWorkCh <- &mineResult{
+-		nonce:     nonce,
+-		mixDigest: digest,
+-		hash:      hash,
+-		errc:      errc,
+-	}:
+-	case <-api.lyra2.remote.exitCh:
+-		return false
+-	}
+-	err := <-errc
+-	return err == nil
+-}
+-
+-// SubmitHashrate can be used for remote miners to submit their hash rate.
+-// This enables the node to report the combined hash rate of all miners
+-// which submit work through this node.
+-//
+-// It accepts the miner hash rate and an identifier which must be unique
+-// between nodes.
+-func (api *API) SubmitHashRate(rate hexutil.Uint64, id common.Hash) bool {
+-	if api.lyra2.remote == nil {
+-		return false
+-	}
+-
+-	var done = make(chan struct{}, 1)
+-	select {
+-	case api.lyra2.remote.submitRateCh <- &hashrate{done: done, rate: uint64(rate), id: id}:
+-	case <-api.lyra2.remote.exitCh:
+-		return false
+-	}
+-
+-	// Block until hash rate submitted successfully.
+-	<-done
+-	return true
+-}
+-
+-// GetHashrate returns the current hashrate for local CPU miner and remote miner.
+-func (api *API) GetHashrate() uint64 {
+-	return uint64(api.lyra2.Hashrate())
+-}
+diff --git a/consensus/lyra2/consensus.go b/consensus/lyra2/consensus.go
+deleted file mode 100644
+index b9a41ac..0000000
+--- a/consensus/lyra2/consensus.go
++++ /dev/null
+@@ -1,488 +0,0 @@
+-package lyra2
+-
+-import (
+-	"errors"
+-	"fmt"
+-	"math/big"
+-	"runtime"
+-	"time"
+-
+-	mapset "github.com/deckarep/golang-set"
+-	"github.com/ethereum/go-ethereum/common"
+-	"github.com/ethereum/go-ethereum/consensus"
+-	"github.com/ethereum/go-ethereum/consensus/misc"
+-	"github.com/ethereum/go-ethereum/core/state"
+-	"github.com/ethereum/go-ethereum/core/types"
+-	"github.com/ethereum/go-ethereum/params/mutations"
+-	"github.com/ethereum/go-ethereum/params/types/ctypes"
+-	"github.com/ethereum/go-ethereum/params/vars"
+-	"github.com/ethereum/go-ethereum/rlp"
+-	"github.com/ethereum/go-ethereum/trie"
+-	"github.com/holiman/uint256"
+-	"golang.org/x/crypto/sha3"
+-)
+-
+-var (
+-	maxUncles              = 2                // Maximum number of uncles allowed in a single block
+-	allowedFutureBlockTime = 15 * time.Second // Max time from current time allowed for blocks, before they're considered future blocks
+-
+-	two256                   = new(big.Int).Exp(big.NewInt(2), big.NewInt(256), big.NewInt(0))
+-	big32                    = big.NewInt(32)
+-	DisinflationRateQuotient = big.NewInt(249)
+-	DisinflationRateDivisor  = big.NewInt(250)
+-)
+-
+-// Various error messages to mark blocks invalid. These should be private to
+-// prevent engine specific errors from being referenced in the remainder of the
+-// codebase, inherently breaking if the engine is swapped out. Please put common
+-// error types into the consensus package.
+-var (
+-	errOlderBlockTime    = errors.New("timestamp older than parent")
+-	errTooManyUncles     = errors.New("too many uncles")
+-	errDuplicateUncle    = errors.New("duplicate uncle")
+-	errUncleIsAncestor   = errors.New("uncle is ancestor")
+-	errDanglingUncle     = errors.New("uncle's parent is not ancestor")
+-	errInvalidDifficulty = errors.New("non-positive difficulty")
+-	errInvalidPoW        = errors.New("invalid proof-of-work")
+-)
+-
+-// Author implements consensus.Engine, returning the header's coinbase as the
+-// proof-of-work verified author of the block.
+-func (lyra2 *Lyra2) Author(header *types.Header) (common.Address, error) {
+-	return header.Coinbase, nil
+-}
+-
+-// VerifyHeader checks whether a header conforms to the consensus rules of the
+-// stock Ethereum ethash and lyra2 engine.
+-func (lyra2 *Lyra2) VerifyHeader(chain consensus.ChainHeaderReader, header *types.Header, seal bool) error {
+-	// If we're running a full engine faking, accept any input as valid
+-	if lyra2.fakeMode {
+-		return nil
+-	}
+-	// Short circuit if the header is known, or its parent not
+-	number := header.Number.Uint64()
+-	if chain.GetHeader(header.Hash(), number) != nil {
+-		return nil
+-	}
+-	parent := chain.GetHeader(header.ParentHash, number-1)
+-	if parent == nil {
+-		return consensus.ErrUnknownAncestor
+-	}
+-	// Sanity checks passed, do a proper verification
+-	return lyra2.verifyHeader(chain, header, parent, false, seal)
+-}
+-
+-// VerifyHeaders is similar to VerifyHeader, but verifies a batch of headers
+-// concurrently. The method returns a quit channel to abort the operations and
+-// a results channel to retrieve the async verifications.
+-func (lyra2 *Lyra2) VerifyHeaders(chain consensus.ChainHeaderReader, headers []*types.Header, seals []bool) (chan<- struct{}, <-chan error) {
+-	// If we're running a full engine faking, accept any input as valid
+-	if lyra2.fakeMode || len(headers) == 0 {
+-		abort, results := make(chan struct{}), make(chan error, len(headers))
+-		for i := 0; i < len(headers); i++ {
+-			results <- nil
+-		}
+-		return abort, results
+-	}
+-
+-	// Spawn as many workers as allowed threads
+-	workers := runtime.GOMAXPROCS(0)
+-	if len(headers) < workers {
+-		workers = len(headers)
+-	}
+-
+-	// Create a task channel and spawn the verifiers
+-	var (
+-		inputs = make(chan int)
+-		done   = make(chan int, workers)
+-		errors = make([]error, len(headers))
+-		abort  = make(chan struct{})
+-	)
+-	for i := 0; i < workers; i++ {
+-		go func() {
+-			for index := range inputs {
+-				errors[index] = lyra2.verifyHeaderWorker(chain, headers, seals, index)
+-				done <- index
+-			}
+-		}()
+-	}
+-
+-	errorsOut := make(chan error, len(headers))
+-	go func() {
+-		defer close(inputs)
+-		var (
+-			in, out = 0, 0
+-			checked = make([]bool, len(headers))
+-			inputs  = inputs
+-		)
+-		for {
+-			select {
+-			case inputs <- in:
+-				if in++; in == len(headers) {
+-					// Reached end of headers. Stop sending to workers.
+-					inputs = nil
+-				}
+-			case index := <-done:
+-				for checked[index] = true; checked[out]; out++ {
+-					errorsOut <- errors[out]
+-					if out == len(headers)-1 {
+-						return
+-					}
+-				}
+-			case <-abort:
+-				return
+-			}
+-		}
+-	}()
+-	return abort, errorsOut
+-}
+-
+-func (lyra2 *Lyra2) verifyHeaderWorker(chain consensus.ChainHeaderReader, headers []*types.Header, seals []bool, index int) error {
+-	var parent *types.Header
+-	if index == 0 {
+-		parent = chain.GetHeader(headers[0].ParentHash, headers[0].Number.Uint64()-1)
+-	} else if headers[index-1].Hash() == headers[index].ParentHash {
+-		parent = headers[index-1]
+-	}
+-	if parent == nil {
+-		return consensus.ErrUnknownAncestor
+-	}
+-	if chain.GetHeader(headers[index].Hash(), headers[index].Number.Uint64()) != nil {
+-		return nil // known block
+-	}
+-	return lyra2.verifyHeader(chain, headers[index], parent, false, seals[index])
+-}
+-
+-// VerifyUncles verifies that the given block's uncles conform to the consensus
+-// rules of the stock Ethereum ethash and lyra2 engine.
+-func (lyra2 *Lyra2) VerifyUncles(chain consensus.ChainReader, block *types.Block) error {
+-	// If we're running a full engine faking, accept any input as valid
+-	if lyra2.fakeMode {
+-		return nil
+-	}
+-	// Verify that there are at most 2 uncles included in this block
+-	if len(block.Uncles()) > maxUncles {
+-		return errTooManyUncles
+-	}
+-	if len(block.Uncles()) == 0 {
+-		return nil
+-	}
+-	// Gather the set of past uncles and ancestors
+-	uncles, ancestors := mapset.NewSet(), make(map[common.Hash]*types.Header)
+-
+-	number, parent := block.NumberU64()-1, block.ParentHash()
+-	for i := 0; i < 7; i++ {
+-		ancestor := chain.GetBlock(parent, number)
+-		if ancestor == nil {
+-			break
+-		}
+-		ancestors[ancestor.Hash()] = ancestor.Header()
+-		for _, uncle := range ancestor.Uncles() {
+-			uncles.Add(uncle.Hash())
+-		}
+-		parent, number = ancestor.ParentHash(), number-1
+-	}
+-	ancestors[block.Hash()] = block.Header()
+-	uncles.Add(block.Hash())
+-
+-	// Verify each of the uncles that it's recent, but not an ancestor
+-	for _, uncle := range block.Uncles() {
+-		// Make sure every uncle is rewarded only once
+-		hash := uncle.Hash()
+-		if uncles.Contains(hash) {
+-			return errDuplicateUncle
+-		}
+-		uncles.Add(hash)
+-
+-		// Make sure the uncle has a valid ancestry
+-		if ancestors[hash] != nil {
+-			return errUncleIsAncestor
+-		}
+-		if ancestors[uncle.ParentHash] == nil || uncle.ParentHash == block.ParentHash() {
+-			return errDanglingUncle
+-		}
+-		if err := lyra2.verifyHeader(chain, uncle, ancestors[uncle.ParentHash], true, true); err != nil {
+-			return err
+-		}
+-	}
+-	return nil
+-}
+-
+-// verifyHeader checks whether a header conforms to the consensus rules of the
+-// stock Ethereum ethash and lyra2 engine.
+-// See YP section 4.3.4. "Block Header Validity"
+-func (lyra2 *Lyra2) verifyHeader(chain consensus.ChainHeaderReader, header, parent *types.Header, uncle bool, seal bool) error {
+-	// Ensure that the header's extra-data section is of a reasonable size
+-	if uint64(len(header.Extra)) > vars.MaximumExtraDataSize {
+-		return fmt.Errorf("extra-data too long: %d > %d", len(header.Extra), vars.MaximumExtraDataSize)
+-	}
+-	// Verify the header's timestamp
+-	if !uncle {
+-		if header.Time > uint64(time.Now().Add(allowedFutureBlockTime).Unix()) {
+-			return consensus.ErrFutureBlock
+-		}
+-	}
+-	if header.Time <= parent.Time {
+-		return errOlderBlockTime
+-	}
+-	// Verify the block's difficulty based on its timestamp and parent's difficulty
+-	expected := lyra2.CalcDifficulty(chain, header.Time, parent)
+-
+-	if expected.Cmp(header.Difficulty) != 0 {
+-		return fmt.Errorf("invalid difficulty: have %v, want %v", header.Difficulty, expected)
+-	}
+-	// Verify that the gas limit is <= 2^63-1
+-	cap := uint64(0x7fffffffffffffff)
+-	if header.GasLimit > cap {
+-		return fmt.Errorf("invalid gasLimit: have %v, max %v", header.GasLimit, cap)
+-	}
+-	// Verify that the gasUsed is <= gasLimit
+-	if header.GasUsed > header.GasLimit {
+-		return fmt.Errorf("invalid gasUsed: have %d, gasLimit %d", header.GasUsed, header.GasLimit)
+-	}
+-
+-	// Verify that the gas limit remains within allowed bounds
+-	diff := int64(parent.GasLimit) - int64(header.GasLimit)
+-	if diff < 0 {
+-		diff *= -1
+-	}
+-	limit := parent.GasLimit / vars.GasLimitBoundDivisor
+-
+-	if uint64(diff) >= limit || header.GasLimit < vars.MinGasLimit {
+-		return fmt.Errorf("invalid gas limit: have %d, want %d += %d", header.GasLimit, parent.GasLimit, limit)
+-	}
+-	// Verify that the block number is parent's +1
+-	if diff := new(big.Int).Sub(header.Number, parent.Number); diff.Cmp(big.NewInt(1)) != 0 {
+-		return consensus.ErrInvalidNumber
+-	}
+-	// Verify the engine specific seal securing the block
+-	if seal {
+-		if err := lyra2.VerifySeal(chain, header); err != nil {
+-			return err
+-		}
+-	}
+-	// If all checks passed, validate any special fields for hard forks
+-	if err := mutations.VerifyDAOHeaderExtraData(chain.Config(), header); err != nil {
+-		return err
+-	}
+-	if err := misc.VerifyForkHashes(chain.Config(), header, uncle); err != nil {
+-		return err
+-	}
+-	return nil
+-}
+-
+-// CalcDifficulty is the difficulty adjustment algorithm. It returns
+-// the difficulty that a new block should have when created at time
+-// given the parent block's time and difficulty.
+-func (lyra2 *Lyra2) CalcDifficulty(chain consensus.ChainHeaderReader, time uint64, parent *types.Header) *big.Int {
+-	return CalcDifficulty(chain.Config(), time, parent)
+-}
+-
+-// Some weird constants to avoid constant memory allocs for them.
+-var (
+-	big1       = big.NewInt(1)
+-	big2       = big.NewInt(2)
+-	big9       = big.NewInt(9)
+-	bigMinus20 = big.NewInt(-20)
+-
+-	DifficultyBoundDivisor = big.NewInt(200)   // The bound divisor of the difficulty, used in the update calculations.
+-	MinimumDifficulty      = big.NewInt(10000) // The minimum that the difficulty may ever be.
+-)
+-
+-// CalcDifficulty is the difficulty adjustment algorithm. It returns
+-// the difficulty that a new block should have when created at time
+-// given the parent block's time and difficulty.
+-func CalcDifficulty(config ctypes.ChainConfigurator, time uint64, parent *types.Header) *big.Int {
+-	// https://github.com/ethereum/EIPs/issues/100.
+-	// algorithm:
+-	// diff = (parent_diff +
+-	//         (parent_diff / 200 * max((2 if len(parent.uncles) else 1) - ((timestamp - parent.timestamp) // 9), -20))
+-	//        ) + 2^(periodCount - 2)
+-
+-	bigTime := new(big.Int).SetUint64(time)
+-	bigParentTime := new(big.Int).SetUint64(parent.Time)
+-
+-	// holds intermediate values to make the algo easier to read & audit
+-	x := new(big.Int)
+-	y := new(big.Int)
+-
+-	// (2 if len(parent_uncles) else 1) - (block_timestamp - parent_timestamp) // 9
+-	x.Sub(bigTime, bigParentTime)
+-	x.Div(x, big9)
+-	if parent.UncleHash == types.EmptyUncleHash {
+-		x.Sub(big1, x)
+-	} else {
+-		x.Sub(big2, x)
+-	}
+-	// max((2 if len(parent_uncles) else 1) - (block_timestamp - parent_timestamp) // 9, -20)
+-	if x.Cmp(bigMinus20) < 0 {
+-		x.Set(bigMinus20)
+-	}
+-	// parent_diff + (parent_diff / 200 * max((2 if len(parent.uncles) else 1) - ((timestamp - parent.timestamp) // 9), -20))
+-	y.Div(parent.Difficulty, DifficultyBoundDivisor)
+-	x.Mul(y, x)
+-	x.Add(parent.Difficulty, x)
+-
+-	// minimum difficulty can ever be (before exponential factor)
+-	if x.Cmp(MinimumDifficulty) < 0 {
+-		x.Set(MinimumDifficulty)
+-	}
+-	return x
+-}
+-
+-// VerifySeal implements consensus.Engine, checking whether the given block satisfies
+-// the PoW difficulty requirements.
+-func (lyra2 *Lyra2) VerifySeal(chain consensus.ChainHeaderReader, header *types.Header) error {
+-	return lyra2.verifySeal(chain, header, false)
+-}
+-
+-// verifySeal checks whether a block satisfies the PoW difficulty requirements
+-func (lyra2 *Lyra2) verifySeal(chain consensus.ChainHeaderReader, header *types.Header, fulldag bool) error {
+-	// If we're running a fake PoW, accept any seal as valid
+-	if lyra2.fakeMode {
+-		time.Sleep(lyra2.fakeDelay)
+-		if lyra2.fakeFail == header.Number.Uint64() {
+-			return errInvalidPoW
+-		}
+-		return nil
+-	}
+-	/*// If we're running a shared PoW, delegate verification to it
+-	  if lyra2.shared != nil {
+-	      return lyra2.shared.verifySeal(chain, header, fulldag)
+-	  }*/
+-	// Ensure that we have a valid difficulty for the block
+-	if header.Difficulty.Sign() <= 0 {
+-		return errInvalidDifficulty
+-	}
+-
+-	headerBytes, err := lyra2.headerBytes(header)
+-	if err != nil {
+-		return err
+-	}
+-	result := lyra2.calcHash(headerBytes, header.Nonce.Uint64(), 1)
+-
+-	target := new(big.Int).Div(two256, header.Difficulty)
+-	if result.Cmp(target) > 0 {
+-		return errInvalidPoW
+-	}
+-	return nil
+-}
+-
+-// Prepare implements consensus.Engine, initializing the difficulty field of a
+-// header. The changes are done inline.
+-func (lyra2 *Lyra2) Prepare(chain consensus.ChainHeaderReader, header *types.Header) error {
+-	parent := chain.GetHeader(header.ParentHash, header.Number.Uint64()-1)
+-	if parent == nil {
+-		return consensus.ErrUnknownAncestor
+-	}
+-	header.Difficulty = lyra2.CalcDifficulty(chain, header.Time, parent)
+-	return nil
+-}
+-
+-// Finalize implements consensus.Engine, accumulating the block and uncle rewards,
+-// setting the final state on the header
+-func (lyra2 *Lyra2) Finalize(chain consensus.ChainHeaderReader, header *types.Header, state *state.StateDB, txs []*types.Transaction, uncles []*types.Header, withdrawals []*types.Withdrawal) {
+-	// Accumulate any block and uncle rewards and commit the final state root
+-	accumulateRewards(chain.Config(), state, header, uncles)
+-	header.Root = state.IntermediateRoot(chain.Config().IsEnabled(chain.Config().GetEIP161dTransition, header.Number))
+-}
+-
+-// FinalizeAndAssemble implements consensus.Engine, accumulating the block and
+-// uncle rewards, setting the final state and assembling the block.
+-func (lyra2 *Lyra2) FinalizeAndAssemble(chain consensus.ChainHeaderReader, header *types.Header, state *state.StateDB, txs []*types.Transaction, uncles []*types.Header, receipts []*types.Receipt, withdrawals []*types.Withdrawal) (*types.Block, error) {
+-	// Accumulate any block and uncle rewards and commit the final state root
+-	accumulateRewards(chain.Config(), state, header, uncles)
+-	header.Root = state.IntermediateRoot(chain.Config().IsEnabled(chain.Config().GetEIP161dTransition, header.Number))
+-
+-	// Header seems complete, assemble into a block and return
+-	return types.NewBlock(header, txs, uncles, receipts, trie.NewStackTrie(nil)), nil
+-}
+-
+-// SealHash returns the hash of a block prior to it being sealed.
+-func (lyra2 *Lyra2) SealHash(header *types.Header) (hash common.Hash) {
+-	hasher := sha3.NewLegacyKeccak256()
+-
+-	rlp.Encode(hasher, []interface{}{
+-		header.ParentHash,
+-		header.UncleHash,
+-		header.Coinbase,
+-		header.Root,
+-		header.TxHash,
+-		header.ReceiptHash,
+-		header.Bloom,
+-		header.Difficulty,
+-		header.Number,
+-		header.GasLimit,
+-		header.GasUsed,
+-		header.Time,
+-		header.Extra,
+-	})
+-	hasher.Sum(hash[:0])
+-	return hash
+-}
+-
+-// GetRewardByEra gets a block reward at disinflation rate.
+-// Constants MaxBlockReward, DisinflationRateQuotient, and DisinflationRateDivisor assumed.
+-func GetBlockWinnerRewardByEra(eraOrig *big.Int) *big.Int {
+-	MaximumBlockReward := big.NewInt(5e+18)                    // 5 WEB
+-	MaximumBlockReward.Mul(MaximumBlockReward, big.NewInt(10)) // 50 WEB
+-
+-	era := new(big.Int).Set(eraOrig)
+-
+-	if era.Cmp(big.NewInt(0)) == 0 {
+-		return new(big.Int).Set(MaximumBlockReward)
+-	}
+-
+-	era.Add(era, big.NewInt(865)) // skip 865 eras due to reward decrease
+-
+-	// MaxBlockReward _r_ * (249/250)**era == MaxBlockReward * (249**era) / (250**era)
+-	// since (q/d)**n == q**n / d**n
+-	// qed
+-	var q, d, r *big.Int = new(big.Int), new(big.Int), new(big.Int)
+-
+-	q.Exp(DisinflationRateQuotient, era, nil)
+-	d.Exp(DisinflationRateDivisor, era, nil)
+-
+-	r.Mul(MaximumBlockReward, q)
+-	r.Div(r, d)
+-
+-	return r
+-}
+-
+-// GetBlockEra gets which "Era" a given block is within, given an era length (100,000 blocks)
+-// Returns a zero-index era number, so "Era 1": 0, "Era 2": 1, "Era 3": 2 ...
+-func GetBlockEra(blockNum, eraLength *big.Int) *big.Int {
+-	// If genesis block or impossible negative-numbered block, return zero-val.
+-	if blockNum.Sign() < 1 {
+-		return new(big.Int)
+-	}
+-
+-	remainder := big.NewInt(0).Mod(big.NewInt(0).Sub(blockNum, big.NewInt(1)), eraLength)
+-	base := big.NewInt(0).Sub(blockNum, remainder)
+-
+-	d := big.NewInt(0).Div(base, eraLength)
+-	dremainder := big.NewInt(0).Mod(d, big.NewInt(1))
+-
+-	return new(big.Int).Sub(d, dremainder)
+-}
+-
+-// Uncle miners and winners are rewarded equally for each included block.
+-// So they share this function.
+-func getEraUncleBlockReward(minerReward *big.Int) *big.Int {
+-	return new(big.Int).Div(minerReward, big32)
+-}
+-
+-// accumulateRewards credits the coinbase of the given block with the mining
+-// reward. The coinbase of each uncle block is also rewarded.
+-func accumulateRewards(config ctypes.ChainConfigurator, state *state.StateDB, header *types.Header, uncles []*types.Header) {
+-	eraLen := big.NewInt(100000)
+-	era := GetBlockEra(header.Number, eraLen)
+-	era = era.Add(era, big.NewInt(72))
+-
+-	minerReward := GetBlockWinnerRewardByEra(era)
+-	uncleReward := getEraUncleBlockReward(minerReward)
+-	for _, uncle := range uncles {
+-		state.AddBalance(uncle.Coinbase, uint256.MustFromBig(uncleReward))
+-	}
+-	state.AddBalance(header.Coinbase, uint256.MustFromBig(minerReward))
+-}
+diff --git a/consensus/lyra2/lyra2.go b/consensus/lyra2/lyra2.go
+deleted file mode 100644
+index a17794f..0000000
+--- a/consensus/lyra2/lyra2.go
++++ /dev/null
+@@ -1,160 +0,0 @@
+-package lyra2
+-
+-/*
+-#cgo CFLAGS: -std=gnu99
+-#include "Lyra2.h"
+-#include <stdlib.h>
+-*/
+-import "C"
+-import (
+-	"encoding/binary"
+-	"math/big"
+-	"math/rand"
+-	"sync"
+-	"time"
+-	"unsafe"
+-
+-	"github.com/ethereum/go-ethereum/common"
+-	"github.com/ethereum/go-ethereum/consensus"
+-	"github.com/ethereum/go-ethereum/log"
+-	"github.com/ethereum/go-ethereum/metrics"
+-	"github.com/ethereum/go-ethereum/rpc"
+-)
+-
+-type Lyra2 struct {
+-	fakeMode  bool
+-	fakeFail  uint64
+-	fakeDelay time.Duration
+-
+-	log  log.Logger
+-	lock sync.Mutex
+-
+-	rand     *rand.Rand
+-	hashrate metrics.Meter
+-	update   chan struct{}
+-	threads  int
+-	remote   *remoteSealer
+-}
+-
+-type Config struct {
+-	FakeMode  bool
+-	FakeFail  uint64
+-	FakeDelay time.Duration
+-
+-	Log  log.Logger
+-	Rand *rand.Rand
+-}
+-
+-func New(config *Config, notify []string, noverify bool) *Lyra2 {
+-	if config == nil {
+-		config = &Config{}
+-	}
+-	lyra2 := &Lyra2{
+-		fakeMode:  config.FakeMode,
+-		fakeFail:  config.FakeFail,
+-		fakeDelay: config.FakeDelay,
+-		log:       log.Root(),
+-		hashrate:  metrics.NewMeter(),
+-		update:    make(chan struct{}),
+-	}
+-	if config.Log != nil {
+-		lyra2.log = config.Log
+-	}
+-	if config.Rand != nil {
+-		lyra2.rand = config.Rand
+-	}
+-	lyra2.remote = startRemoteSealer(lyra2, notify, noverify)
+-	return lyra2
+-}
+-
+-func NewTester(notify []string, noverify bool) *Lyra2 {
+-	lyra2 := &Lyra2{
+-		fakeMode:  false,
+-		fakeFail:  0,
+-		fakeDelay: 0,
+-		log:       log.Root(),
+-		hashrate:  metrics.NewMeter(),
+-		update:    make(chan struct{}),
+-	}
+-	lyra2.remote = startRemoteSealer(lyra2, notify, noverify)
+-	return lyra2
+-}
+-
+-func (lyra2 *Lyra2) calcHash(headerBytes []byte, nonce uint64, tcost int) *big.Int {
+-	var lyra2_ctx unsafe.Pointer = C.LYRA2_create()
+-	result := lyra2.compute(lyra2_ctx, headerBytes, nonce, tcost)
+-	C.LYRA2_destroy(lyra2_ctx)
+-
+-	return result.Big()
+-}
+-
+-func bytesToHash(in unsafe.Pointer) common.Hash {
+-	return *(*common.Hash)(in)
+-}
+-
+-func (lyra2 *Lyra2) compute(ctx unsafe.Pointer, blockBytes []byte, nonce uint64, tcost int) common.Hash {
+-	binary.BigEndian.PutUint64(blockBytes[len(blockBytes)-8:], nonce)
+-
+-	var in unsafe.Pointer = C.CBytes(blockBytes)
+-	var out unsafe.Pointer = C.malloc(common.HashLength)
+-
+-	C.LYRA2(ctx, out, common.HashLength, in, C.int32_t(len(blockBytes)), C.int32_t(tcost))
+-
+-	hash := bytesToHash(out)
+-
+-	C.free(in)
+-	C.free(out)
+-
+-	return hash
+-}
+-
+-func (lyra2 *Lyra2) Close() error {
+-	return nil
+-}
+-
+-// APIs implements consensus.Engine, returning the user facing RPC APIs.
+-func (lyra2 *Lyra2) APIs(chain consensus.ChainHeaderReader) []rpc.API {
+-	return []rpc.API{
+-		{
+-			Namespace: "eth",
+-			Version:   "1.0",
+-			Service:   &API{lyra2},
+-			Public:    true,
+-		},
+-	}
+-}
+-
+-func (lyra2 *Lyra2) Hashrate() float64 {
+-	return lyra2.hashrate.Snapshot().Rate1()
+-}
+-
+-// Threads returns the number of mining threads currently enabled. This doesn't
+-// necessarily mean that mining is running!
+-func (lyra2 *Lyra2) Threads() int {
+-	lyra2.lock.Lock()
+-	defer lyra2.lock.Unlock()
+-
+-	return lyra2.threads
+-}
+-
+-// SetThreads updates the number of mining threads currently enabled. Calling
+-// this method does not start mining, only sets the thread count. If zero is
+-// specified, the miner will use all cores of the machine. Setting a thread
+-// count below zero is allowed and will cause the miner to idle, without any
+-// work being done.
+-func (lyra2 *Lyra2) SetThreads(threads int) {
+-	lyra2.lock.Lock()
+-	defer lyra2.lock.Unlock()
+-
+-	/*// If we're running a shared PoW, set the thread count on that instead
+-	  if ethash.shared != nil {
+-	      ethash.shared.SetThreads(threads)
+-	      return
+-	  }*/
+-	// Update the threads and ping any running seal to pull in any changes
+-	lyra2.threads = threads
+-	select {
+-	case lyra2.update <- struct{}{}:
+-	default:
+-	}
+-}
+diff --git a/consensus/lyra2/sealer.go b/consensus/lyra2/sealer.go
+deleted file mode 100644
+index f42043a..0000000
+--- a/consensus/lyra2/sealer.go
++++ /dev/null
+@@ -1,448 +0,0 @@
+-package lyra2
+-
+-import (
+-	"bytes"
+-	"context"
+-	crand "crypto/rand"
+-	"encoding/hex"
+-	"encoding/json"
+-	"errors"
+-	"math"
+-	"math/big"
+-	"math/rand"
+-	"net/http"
+-	"runtime"
+-	"sync"
+-	"time"
+-
+-	"github.com/ethereum/go-ethereum/common"
+-	"github.com/ethereum/go-ethereum/common/hexutil"
+-	"github.com/ethereum/go-ethereum/consensus"
+-	"github.com/ethereum/go-ethereum/core/types"
+-	"github.com/ethereum/go-ethereum/rlp"
+-)
+-
+-const (
+-	// staleThreshold is the maximum depth of the acceptable stale but valid lyra2 solution.
+-	staleThreshold = 7
+-)
+-
+-var (
+-	errNoMiningWork      = errors.New("no mining work available yet")
+-	errInvalidSealResult = errors.New("invalid or stale proof-of-work solution")
+-)
+-
+-// Seal implements consensus.Engine, attempting to find a nonce that satisfies
+-// the block's difficulty requirements.
+-func (lyra2 *Lyra2) Seal(chain consensus.ChainHeaderReader, block *types.Block, results chan<- *types.Block, stop <-chan struct{}) error {
+-	// If we're running a fake PoW, simply return a 0 nonce immediately
+-	if lyra2.fakeMode {
+-		header := block.Header()
+-		header.Nonce, header.MixDigest = types.BlockNonce{}, common.Hash{}
+-		select {
+-		case results <- block.WithSeal(header):
+-		default:
+-			lyra2.log.Warn("Sealing result is not read by miner", "mode", "fake", "sealhash", lyra2.SealHash(block.Header()))
+-		}
+-		return nil
+-	}
+-	// Create a runner and the multiple search threads it directs
+-	abort := make(chan struct{})
+-
+-	lyra2.lock.Lock()
+-	threads := lyra2.threads
+-	if lyra2.rand == nil {
+-		seed, err := crand.Int(crand.Reader, big.NewInt(math.MaxInt64))
+-		if err != nil {
+-			lyra2.lock.Unlock()
+-			return err
+-		}
+-		lyra2.rand = rand.New(rand.NewSource(seed.Int64()))
+-	}
+-	lyra2.lock.Unlock()
+-	if threads == 0 {
+-		threads = runtime.NumCPU()
+-	}
+-	if threads < 0 {
+-		threads = 0 // Allows disabling local mining without extra logic around local/remote
+-	}
+-	// Push new work to remote sealer
+-	if lyra2.remote != nil {
+-		lyra2.remote.workCh <- &sealTask{block: block, results: results}
+-	}
+-	var (
+-		pend   sync.WaitGroup
+-		locals = make(chan *types.Block)
+-	)
+-	for i := 0; i < threads; i++ {
+-		pend.Add(1)
+-		go func(id int, nonce uint64) {
+-			defer pend.Done()
+-			lyra2.mine(block, id, nonce, abort, locals)
+-		}(i, uint64(lyra2.rand.Int63()))
+-	}
+-	// Wait until sealing is terminated or a nonce is found
+-	go func() {
+-		var result *types.Block
+-		select {
+-		case <-stop:
+-			// Outside abort, stop all miner threads
+-			close(abort)
+-		case result = <-locals:
+-			// One of the threads found a block, abort all others
+-			select {
+-			case results <- result:
+-			default:
+-				lyra2.log.Warn("Sealing result is not read by miner", "mode", "local", "sealhash", lyra2.SealHash(block.Header()))
+-			}
+-			close(abort)
+-		case <-lyra2.update:
+-			// Thread count was changed on user request, restart
+-			close(abort)
+-			if err := lyra2.Seal(chain, block, results, stop); err != nil {
+-				lyra2.log.Error("Failed to restart sealing after update", "err", err)
+-			}
+-		}
+-		// Wait for all miners to terminate and return the block
+-		pend.Wait()
+-	}()
+-	return nil
+-}
+-
+-func (lyra2 *Lyra2) headerBytes(header *types.Header) ([]byte, error) {
+-	ret, err := rlp.EncodeToBytes([]interface{}{
+-		header.ParentHash,
+-		header.UncleHash,
+-		header.Coinbase,
+-		header.Root,
+-		header.TxHash,
+-		header.ReceiptHash,
+-		header.Bloom,
+-		header.Difficulty,
+-		header.Number,
+-		header.GasLimit,
+-		header.GasUsed,
+-		header.Time,
+-		header.Extra,
+-		header.Nonce,
+-	})
+-
+-	if err != nil {
+-		return nil, err
+-	}
+-
+-	return ret, nil
+-}
+-
+-// mine is the actual proof-of-work miner that searches for a nonce starting from
+-// seed that results in correct final block difficulty.
+-func (lyra2 *Lyra2) mine(block *types.Block, id int, seed uint64, abort chan struct{}, found chan *types.Block) {
+-	// Extract some data from the header
+-	var (
+-		header = block.Header()
+-		target = new(big.Int).Div(two256, header.Difficulty)
+-	)
+-	// Start generating random nonces until we abort or find a good one
+-	var (
+-		attempts = int64(0)
+-		nonce    = seed
+-	)
+-	logger := lyra2.log.New("miner", id)
+-	logger.Trace("Started lyra2 search for new nonces", "seed", seed)
+-search:
+-	for {
+-		select {
+-		case <-abort:
+-			// Mining terminated, update stats and abort
+-			logger.Trace("Lyra2 nonce search aborted", "attempts", nonce-seed)
+-			lyra2.hashrate.Mark(attempts)
+-			break search
+-
+-		default:
+-			// We don't have to update hash rate on every nonce, so update after after 2^X nonces
+-			attempts++
+-			if (attempts % (1 << 4)) == 0 {
+-				lyra2.hashrate.Mark(attempts)
+-				attempts = 0
+-			}
+-			// Compute the PoW value of this nonce
+-			headerBytes, err := lyra2.headerBytes(header)
+-			if err != nil {
+-				logger.Error("Cannot convert header to bytes")
+-				break search
+-			}
+-			result := lyra2.calcHash(headerBytes, nonce, 1)
+-			if result.Cmp(target) <= 0 {
+-				// Correct nonce found, create a new header with it
+-				header = types.CopyHeader(header)
+-				header.Nonce = types.EncodeNonce(nonce)
+-				// header.MixDigest = common.BytesToHash(digest)
+-
+-				// Seal and return a block (if still needed)
+-				select {
+-				case found <- block.WithSeal(header):
+-					logger.Trace("Lyra2 nonce found and reported", "attempts", nonce-seed, "nonce", nonce)
+-				case <-abort:
+-					logger.Trace("Lyra2 nonce found but discarded", "attempts", nonce-seed, "nonce", nonce)
+-				}
+-				break search
+-			}
+-			nonce++
+-		}
+-	}
+-}
+-
+-// This is the timeout for HTTP requests to notify external miners.
+-const remoteSealerTimeout = 1 * time.Second
+-
+-type remoteSealer struct {
+-	works        map[common.Hash]*types.Block
+-	rates        map[common.Hash]hashrate
+-	currentBlock *types.Block
+-	currentWork  [4]string
+-	notifyCtx    context.Context
+-	cancelNotify context.CancelFunc // cancels all notification requests
+-	reqWG        sync.WaitGroup     // tracks notification request goroutines
+-
+-	lyra2        *Lyra2
+-	noverify     bool
+-	notifyURLs   []string
+-	results      chan<- *types.Block
+-	workCh       chan *sealTask   // Notification channel to push new work and relative result channel to remote sealer
+-	fetchWorkCh  chan *sealWork   // Channel used for remote sealer to fetch mining work
+-	submitWorkCh chan *mineResult // Channel used for remote sealer to submit their mining result
+-	fetchRateCh  chan chan uint64 // Channel used to gather submitted hash rate for local or remote sealer.
+-	submitRateCh chan *hashrate   // Channel used for remote sealer to submit their mining hashrate
+-	requestExit  chan struct{}
+-	exitCh       chan struct{}
+-}
+-
+-// sealTask wraps a seal block with relative result channel for remote sealer thread.
+-type sealTask struct {
+-	block   *types.Block
+-	results chan<- *types.Block
+-}
+-
+-// mineResult wraps the pow solution parameters for the specified block.
+-type mineResult struct {
+-	nonce     types.BlockNonce
+-	mixDigest common.Hash
+-	hash      common.Hash
+-
+-	errc chan error
+-}
+-
+-// hashrate wraps the hash rate submitted by the remote sealer.
+-type hashrate struct {
+-	id   common.Hash
+-	ping time.Time
+-	rate uint64
+-
+-	done chan struct{}
+-}
+-
+-// sealWork wraps a seal work package for remote sealer.
+-type sealWork struct {
+-	errc chan error
+-	res  chan [4]string
+-}
+-
+-func startRemoteSealer(lyra2 *Lyra2, urls []string, noverify bool) *remoteSealer {
+-	ctx, cancel := context.WithCancel(context.Background())
+-	s := &remoteSealer{
+-		lyra2:        lyra2,
+-		noverify:     noverify,
+-		notifyURLs:   urls,
+-		notifyCtx:    ctx,
+-		cancelNotify: cancel,
+-		works:        make(map[common.Hash]*types.Block),
+-		rates:        make(map[common.Hash]hashrate),
+-		workCh:       make(chan *sealTask),
+-		fetchWorkCh:  make(chan *sealWork),
+-		submitWorkCh: make(chan *mineResult),
+-		fetchRateCh:  make(chan chan uint64),
+-		submitRateCh: make(chan *hashrate),
+-		requestExit:  make(chan struct{}),
+-		exitCh:       make(chan struct{}),
+-	}
+-	go s.loop()
+-	return s
+-}
+-
+-func (s *remoteSealer) loop() {
+-	defer func() {
+-		s.lyra2.log.Trace("Lyra2 remote sealer is exiting")
+-		s.cancelNotify()
+-		s.reqWG.Wait()
+-		close(s.exitCh)
+-	}()
+-
+-	ticker := time.NewTicker(5 * time.Second)
+-	defer ticker.Stop()
+-
+-	for {
+-		select {
+-		case work := <-s.workCh:
+-			// Update current work with new received block.
+-			// Note same work can be past twice, happens when changing CPU threads.
+-			s.results = work.results
+-			s.makeWork(work.block)
+-			s.notifyWork()
+-
+-		case work := <-s.fetchWorkCh:
+-			// Return current mining work to remote miner.
+-			if s.currentBlock == nil {
+-				work.errc <- errNoMiningWork
+-			} else {
+-				work.res <- s.currentWork
+-			}
+-
+-		case result := <-s.submitWorkCh:
+-			// Verify submitted PoW solution based on maintained mining blocks.
+-			if s.submitWork(result.nonce, result.mixDigest, result.hash) {
+-				result.errc <- nil
+-			} else {
+-				result.errc <- errInvalidSealResult
+-			}
+-
+-		case result := <-s.submitRateCh:
+-			// Trace remote sealer's hash rate by submitted value.
+-			s.rates[result.id] = hashrate{rate: result.rate, ping: time.Now()}
+-			close(result.done)
+-
+-		case req := <-s.fetchRateCh:
+-			// Gather all hash rate submitted by remote sealer.
+-			var total uint64
+-			for _, rate := range s.rates {
+-				// this could overflow
+-				total += rate.rate
+-			}
+-			req <- total
+-
+-		case <-ticker.C:
+-			// Clear stale submitted hash rate.
+-			for id, rate := range s.rates {
+-				if time.Since(rate.ping) > 10*time.Second {
+-					delete(s.rates, id)
+-				}
+-			}
+-			// Clear stale pending blocks
+-			if s.currentBlock != nil {
+-				for hash, block := range s.works {
+-					if block.NumberU64()+staleThreshold <= s.currentBlock.NumberU64() {
+-						delete(s.works, hash)
+-					}
+-				}
+-			}
+-
+-		case <-s.requestExit:
+-			return
+-		}
+-	}
+-}
+-
+-// makeWork creates a work package for external miner.
+-//
+-// The work package consists of 3 strings:
+-//
+-//	result[0], 32 bytes hex encoded current block header pow-hash
+-//	result[1], hex encoded header
+-//	result[2], 32 bytes hex encoded boundary condition ("target"), 2^256/difficulty
+-//	result[3], hex encoded block number
+-func (s *remoteSealer) makeWork(block *types.Block) {
+-	hash := s.lyra2.SealHash(block.Header())
+-	headerBytes, _ := s.lyra2.headerBytes(block.Header())
+-	s.currentWork[0] = hash.Hex()
+-	s.currentWork[1] = hex.EncodeToString(headerBytes)
+-	s.currentWork[2] = common.BytesToHash(new(big.Int).Div(two256, block.Difficulty()).Bytes()).Hex()
+-	s.currentWork[3] = hexutil.EncodeBig(block.Number())
+-
+-	// Trace the seal work fetched by remote sealer.
+-	s.currentBlock = block
+-	s.works[hash] = block
+-}
+-
+-// notifyWork notifies all the specified mining endpoints of the availability of
+-// new work to be processed.
+-func (s *remoteSealer) notifyWork() {
+-	work := s.currentWork
+-	blob, _ := json.Marshal(work)
+-	s.reqWG.Add(len(s.notifyURLs))
+-	for _, url := range s.notifyURLs {
+-		go s.sendNotification(s.notifyCtx, url, blob, work)
+-	}
+-}
+-
+-func (s *remoteSealer) sendNotification(ctx context.Context, url string, json []byte, work [4]string) {
+-	defer s.reqWG.Done()
+-
+-	req, err := http.NewRequest("POST", url, bytes.NewReader(json))
+-	if err != nil {
+-		s.lyra2.log.Warn("Can't create remote miner notification", "err", err)
+-		return
+-	}
+-	ctx, cancel := context.WithTimeout(ctx, remoteSealerTimeout)
+-	defer cancel()
+-	req = req.WithContext(ctx)
+-	req.Header.Set("Content-Type", "application/json")
+-
+-	resp, err := http.DefaultClient.Do(req)
+-	if err != nil {
+-		s.lyra2.log.Warn("Failed to notify remote miner", "err", err)
+-	} else {
+-		s.lyra2.log.Trace("Notified remote miner", "miner", url, "hash", work[0], "target", work[2])
+-		resp.Body.Close()
+-	}
+-}
+-
+-// submitWork verifies the submitted pow solution, returning
+-// whether the solution was accepted or not (not can be both a bad pow as well as
+-// any other error, like no pending work or stale mining result).
+-func (s *remoteSealer) submitWork(nonce types.BlockNonce, mixDigest common.Hash, sealhash common.Hash) bool {
+-	if s.currentBlock == nil {
+-		s.lyra2.log.Error("Pending work without block", "sealhash", sealhash)
+-		return false
+-	}
+-	// Make sure the work submitted is present
+-	block := s.works[sealhash]
+-	if block == nil {
+-		s.lyra2.log.Warn("Work submitted but none pending", "sealhash", sealhash, "curnumber", s.currentBlock.NumberU64())
+-		return false
+-	}
+-	// Verify the correctness of submitted result.
+-	header := block.Header()
+-	header.Nonce = nonce
+-	header.MixDigest = mixDigest
+-
+-	start := time.Now()
+-	if !s.noverify {
+-		if err := s.lyra2.verifySeal(nil, header, true); err != nil {
+-			s.lyra2.log.Warn("Invalid proof-of-work submitted", "sealhash", sealhash, "elapsed", common.PrettyDuration(time.Since(start)), "err", err)
+-			return false
+-		}
+-	}
+-	// Make sure the result channel is assigned.
+-	if s.results == nil {
+-		s.lyra2.log.Warn("Lyra2 result channel is empty, submitted mining result is rejected")
+-		return false
+-	}
+-	s.lyra2.log.Trace("Verified correct proof-of-work", "sealhash", sealhash, "elapsed", common.PrettyDuration(time.Since(start)))
+-
+-	// Solutions seems to be valid, return to the miner and notify acceptance.
+-	solution := block.WithSeal(header)
+-
+-	// The submitted solution is within the scope of acceptance.
+-	if solution.NumberU64()+staleThreshold > s.currentBlock.NumberU64() {
+-		select {
+-		case s.results <- solution:
+-			s.lyra2.log.Debug("Work submitted is acceptable", "number", solution.NumberU64(), "sealhash", sealhash, "hash", solution.Hash())
+-			return true
+-		default:
+-			s.lyra2.log.Warn("Sealing result is not read by miner", "mode", "remote", "sealhash", sealhash)
+-			return false
+-		}
+-	}
+-	// The submitted block is too old to accept, drop it.
+-	s.lyra2.log.Warn("Work submitted is too old", "number", solution.NumberU64(), "sealhash", sealhash, "hash", solution.Hash())
+-	return false
+-}
+diff --git a/consensus/lyra2/sealer_test.go b/consensus/lyra2/sealer_test.go
+deleted file mode 100644
+index 5e04736..0000000
+--- a/consensus/lyra2/sealer_test.go
++++ /dev/null
+@@ -1,94 +0,0 @@
+-package lyra2
+-
+-import (
+-	"math/big"
+-	"testing"
+-	"time"
+-
+-	"github.com/ethereum/go-ethereum/common"
+-	"github.com/ethereum/go-ethereum/core/types"
+-)
+-
+-// Tests whether stale solutions are correctly processed.
+-func TestStaleSubmission(t *testing.T) {
+-	lyra2 := NewTester(nil, true)
+-	defer lyra2.Close()
+-	api := &API{lyra2}
+-
+-	fakeNonce, fakeDigest := types.BlockNonce{0x01, 0x02, 0x03}, common.HexToHash("00")
+-
+-	testcases := []struct {
+-		headers     []*types.Header
+-		submitIndex int
+-		submitRes   bool
+-	}{
+-		// Case1: submit solution for the latest mining package
+-		{
+-			[]*types.Header{
+-				{ParentHash: common.BytesToHash([]byte{0xa}), Number: big.NewInt(1), Difficulty: big.NewInt(100000000)},
+-			},
+-			0,
+-			true,
+-		},
+-		// Case2: submit solution for the previous package but have same parent.
+-		{
+-			[]*types.Header{
+-				{ParentHash: common.BytesToHash([]byte{0xb}), Number: big.NewInt(2), Difficulty: big.NewInt(100000000)},
+-				{ParentHash: common.BytesToHash([]byte{0xb}), Number: big.NewInt(2), Difficulty: big.NewInt(100000001)},
+-			},
+-			0,
+-			true,
+-		},
+-		// Case3: submit stale but acceptable solution
+-		{
+-			[]*types.Header{
+-				{ParentHash: common.BytesToHash([]byte{0xc}), Number: big.NewInt(3), Difficulty: big.NewInt(100000000)},
+-				{ParentHash: common.BytesToHash([]byte{0xd}), Number: big.NewInt(9), Difficulty: big.NewInt(100000000)},
+-			},
+-			0,
+-			true,
+-		},
+-		// Case4: submit very old solution
+-		{
+-			[]*types.Header{
+-				{ParentHash: common.BytesToHash([]byte{0xe}), Number: big.NewInt(10), Difficulty: big.NewInt(100000000)},
+-				{ParentHash: common.BytesToHash([]byte{0xf}), Number: big.NewInt(17), Difficulty: big.NewInt(100000000)},
+-			},
+-			0,
+-			false,
+-		},
+-	}
+-	results := make(chan *types.Block, 16)
+-
+-	for id, c := range testcases {
+-		for _, h := range c.headers {
+-			lyra2.Seal(nil, types.NewBlockWithHeader(h), results, nil)
+-		}
+-		if res := api.SubmitWork(fakeNonce, lyra2.SealHash(c.headers[c.submitIndex]), fakeDigest); res != c.submitRes {
+-			t.Errorf("case %d submit result mismatch, want %t, get %t", id+1, c.submitRes, res)
+-		}
+-		if !c.submitRes {
+-			continue
+-		}
+-		select {
+-		case res := <-results:
+-			if res.Header().Nonce != fakeNonce {
+-				t.Errorf("case %d block nonce mismatch, want %x, get %x", id+1, fakeNonce, res.Header().Nonce)
+-			}
+-			if res.Header().MixDigest != fakeDigest {
+-				t.Errorf("case %d block digest mismatch, want %x, get %x", id+1, fakeDigest, res.Header().MixDigest)
+-			}
+-			if res.Header().Difficulty.Uint64() != c.headers[c.submitIndex].Difficulty.Uint64() {
+-				t.Errorf("case %d block difficulty mismatch, want %d, get %d", id+1, c.headers[c.submitIndex].Difficulty, res.Header().Difficulty)
+-			}
+-			if res.Header().Number.Uint64() != c.headers[c.submitIndex].Number.Uint64() {
+-				t.Errorf("case %d block number mismatch, want %d, get %d", id+1, c.headers[c.submitIndex].Number.Uint64(), res.Header().Number.Uint64())
+-			}
+-			if res.Header().ParentHash != c.headers[c.submitIndex].ParentHash {
+-				t.Errorf("case %d block parent hash mismatch, want %s, get %s", id+1, c.headers[c.submitIndex].ParentHash.Hex(), res.Header().ParentHash.Hex())
+-			}
+-		case <-time.NewTimer(time.Second).C:
+-			t.Errorf("case %d fetch lyra2 result timeout", id+1)
+-		}
+-	}
+-}
+diff --git a/core/vm/evm.go b/core/vm/evm.go
+index 6625fbf..8be5d36 100644
+--- a/core/vm/evm.go
++++ b/core/vm/evm.go
+@@ -21,7 +21,6 @@ import (
+ 	"math/big"
+ 	"sync/atomic"
+ 
+-	"github.com/ethereum/evmc/v7/bindings/go/evmc"
+ 	"github.com/ethereum/go-ethereum/common"
+ 	"github.com/ethereum/go-ethereum/core/types"
+ 	"github.com/ethereum/go-ethereum/crypto"
+@@ -168,17 +167,9 @@ func NewEVM(blockCtx BlockContext, txCtx TxContext, statedb StateDB, chainConfig
+ 		interpreters: make([]Interpreter, 0, 2),
+ 	}
+ 
+-	// In some implementations, EWASM may be configured with a block number.
+-	// In this implementation, the interpreter is configured globally instead.
+-	if config.EWASMInterpreter != "" {
+-		evm.interpreters = append(evm.interpreters, &EVMC{ewasmModule, evm, evmc.CapabilityEWASM, false})
+-	}
+-
+-	if config.EVMInterpreter != "" {
+-		evm.interpreters = append(evm.interpreters, &EVMC{evmModule, evm, evmc.CapabilityEVM1, false})
+-	} else {
+-		evm.interpreters = append(evm.interpreters, NewEVMInterpreter(evm))
+-	}
++	// Pallas (patch 0001): external EVMC interpreters are not supported; the
++	// built-in interpreter is always used.
++	evm.interpreters = append(evm.interpreters, NewEVMInterpreter(evm))
+ 
+ 	evm.interpreter = evm.interpreters[0]
+ 
+diff --git a/core/vm/evmc.go b/core/vm/evmc.go
+index ec338c4..ef2b5cd 100644
+--- a/core/vm/evmc.go
++++ b/core/vm/evmc.go
+@@ -1,427 +1,16 @@
+-// Copyright 2019 The go-ethereum Authors
+-// This file is part of the go-ethereum library.
+-//
+-// The go-ethereum library is free software: you can redistribute it and/or modify
+-// it under the terms of the GNU Lesser General Public License as published by
+-// the Free Software Foundation, either version 3 of the License, or
+-// (at your option) any later version.
+-//
+-// The go-ethereum library is distributed in the hope that it will be useful,
+-// but WITHOUT ANY WARRANTY; without even the implied warranty of
+-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+-// GNU Lesser General Public License for more details.
+-//
+-// You should have received a copy of the GNU Lesser General Public License
+-// along with the go-ethereum library. If not, see <http://www.gnu.org/licenses/>.
+-
+-// Implements interaction with EVMC-based VMs.
+-// https://github.com/ethereum/evmc
++// Copyright 2026 The Pallas Authors
++// This file is part of the Pallas fork of core-geth (LGPL-3.0).
+ 
+ package vm
+ 
+-import (
+-	"bytes"
+-	"fmt"
+-	"math/big"
+-	"strings"
+-	"sync"
+-
+-	"github.com/ethereum/evmc/v7/bindings/go/evmc"
+-	"github.com/ethereum/go-ethereum/params/vars"
+-
+-	"github.com/ethereum/go-ethereum/common"
+-	"github.com/ethereum/go-ethereum/core/types"
+-	"github.com/ethereum/go-ethereum/log"
+-	"github.com/holiman/uint256"
+-)
+-
+-// EVMC represents the reference to a common EVMC-based VM instance and
+-// the current execution context as required by go-ethereum design.
+-type EVMC struct {
+-	instance *evmc.VM        // The reference to the EVMC VM instance.
+-	env      *EVM            // The execution context.
+-	cap      evmc.Capability // The supported EVMC capability (EVM or Ewasm)
+-	readOnly bool            // The readOnly flag (TODO: Try to get rid of it).
+-}
+-
+-var (
+-	evmModule   *evmc.VM
+-	ewasmModule *evmc.VM
+-	evmcMux     sync.Mutex
+-)
++// Pallas (patch 0001): EVMC external interpreters were removed. They need
++// cgo and are not part of the Pallas protocol. These stubs keep the cmd/evm
++// tools compiling and fail loudly if an external interpreter is requested.
+ 
+ func InitEVMCEVM(config string) {
+-	evmcMux.Lock()
+-	defer evmcMux.Unlock()
+-	if evmModule != nil {
+-		return
+-	}
+-
+-	evmModule = initEVMC(evmc.CapabilityEVM1, config)
+-	log.Info("initialized EVMC interpreter", "path", config)
++	panic("pallas: EVMC interpreters are not supported (requested " + config + ")")
+ }
+ 
+ func InitEVMCEwasm(config string) {
+-	evmcMux.Lock()
+-	defer evmcMux.Unlock()
+-	if ewasmModule != nil {
+-		return
+-	}
+-	ewasmModule = initEVMC(evmc.CapabilityEWASM, config)
+-}
+-
+-func initEVMC(cap evmc.Capability, config string) *evmc.VM {
+-	options := strings.Split(config, ",")
+-	path := options[0]
+-
+-	if path == "" {
+-		panic("EVMC VM path not provided, set --vm.(evm|ewasm)=/path/to/vm")
+-	}
+-
+-	instance, err := evmc.Load(path)
+-	if err != nil {
+-		panic(err.Error())
+-	}
+-	log.Info("EVMC VM loaded", "name", instance.Name(), "version", instance.Version(), "path", path)
+-
+-	// Set options before checking capabilities.
+-	for _, option := range options[1:] {
+-		if idx := strings.Index(option, "="); idx >= 0 {
+-			name := option[:idx]
+-			value := option[idx+1:]
+-			err := instance.SetOption(name, value)
+-			if err == nil {
+-				log.Info("EVMC VM option set", "name", name, "value", value)
+-			} else {
+-				log.Warn("EVMC VM option setting failed", "name", name, "error", err)
+-			}
+-		}
+-	}
+-
+-	if !instance.HasCapability(cap) {
+-		panic(fmt.Errorf("the EVMC module %s does not have requested capability %d", path, cap))
+-	}
+-	return instance
+-}
+-
+-// hostContext implements evmc.HostContext interface.
+-type hostContext struct {
+-	env      *EVM      // The reference to the EVM execution context.
+-	contract *Contract // The reference to the current contract, needed by Call-like methods.
+-}
+-
+-func (host *hostContext) AccountExists(evmcAddr evmc.Address) bool {
+-	addr := common.Address(evmcAddr)
+-	if host.env.ChainConfig().IsEnabled(host.env.ChainConfig().GetEIP161dTransition, host.env.Context.BlockNumber) {
+-		if !host.env.StateDB.Empty(addr) {
+-			return true
+-		}
+-	} else if host.env.StateDB.Exist(addr) {
+-		return true
+-	}
+-	return false
+-}
+-
+-func (host *hostContext) GetStorage(addr evmc.Address, evmcKey evmc.Hash) evmc.Hash {
+-	var value uint256.Int
+-	key := common.Hash(evmcKey)
+-	value.SetBytes(host.env.StateDB.GetState(common.Address(addr), key).Bytes())
+-	return evmc.Hash(value.Bytes32())
+-}
+-
+-func (host *hostContext) SetStorage(evmcAddr evmc.Address, evmcKey evmc.Hash, evmcValue evmc.Hash) (status evmc.StorageStatus) {
+-	addr := common.Address(evmcAddr)
+-	key := common.Hash(evmcKey)
+-	value := new(uint256.Int).SetBytes(evmcValue[:])
+-	var oldValue uint256.Int
+-	oldValue.SetBytes(host.env.StateDB.GetState(addr, key).Bytes())
+-	if oldValue.Eq(value) {
+-		return evmc.StorageUnchanged
+-	}
+-
+-	var current, original uint256.Int
+-	current.SetBytes(host.env.StateDB.GetState(addr, key).Bytes())
+-	original.SetBytes(host.env.StateDB.GetCommittedState(addr, key).Bytes())
+-
+-	host.env.StateDB.SetState(addr, key, common.BytesToHash(value.Bytes()))
+-
+-	// Here's a great example of one of the limits of our (core-geth) current chainconfig interface model.
+-	// Should we handle the logic here about historic-featuro logic (which really is nice, because when reading the strange-incantation implemations, it's nice to see why it is),
+-	// or should we handle the question where we handle the rest of the questions like this, since this logic is
+-	// REALLY logic that belongs to the abstract idea of a chainconfiguration (aka chainconfig), which makes sense
+-	// but depends on ECIPs having steadier and more predictable logic.
+-	hasEIP2200 := host.env.ChainConfig().IsEnabled(host.env.ChainConfig().GetEIP2200Transition, host.env.Context.BlockNumber)
+-	hasEIP1884 := host.env.ChainConfig().IsEnabled(host.env.ChainConfig().GetEIP1884Transition, host.env.Context.BlockNumber)
+-
+-	// Here's an example where to me, it makes sense to use individual EIPs in the code...
+-	// when they don't specify each other in the spec.
+-	hasNetStorageCostEIP := hasEIP2200 && hasEIP1884
+-	if !hasNetStorageCostEIP {
+-		status = evmc.StorageModified
+-		if oldValue.IsZero() {
+-			return evmc.StorageAdded
+-		} else if value.IsZero() {
+-			host.env.StateDB.AddRefund(vars.SstoreRefundGas)
+-			return evmc.StorageDeleted
+-		}
+-		return evmc.StorageModified
+-	}
+-
+-	resetClearRefund := vars.NetSstoreResetClearRefund
+-	cleanRefund := vars.NetSstoreResetRefund
+-
+-	if hasEIP2200 {
+-		resetClearRefund = vars.SstoreSetGasEIP2200 - vars.SloadGasEIP2200 // 19200
+-		cleanRefund = vars.SstoreResetGasEIP2200 - vars.SloadGasEIP2200    // 4200
+-	}
+-
+-	if original == current {
+-		if original.IsZero() { // create slot (2.1.1)
+-			return evmc.StorageAdded
+-		}
+-		if value.IsZero() { // delete slot (2.1.2b)
+-			host.env.StateDB.AddRefund(vars.NetSstoreClearRefund)
+-			return evmc.StorageDeleted
+-		}
+-		return evmc.StorageModified
+-	}
+-	if !original.IsZero() {
+-		if current.IsZero() { // recreate slot (2.2.1.1)
+-			host.env.StateDB.SubRefund(vars.NetSstoreClearRefund)
+-		} else if value.IsZero() { // delete slot (2.2.1.2)
+-			host.env.StateDB.AddRefund(vars.NetSstoreClearRefund)
+-		}
+-	}
+-	if original.Eq(value) {
+-		if original.IsZero() { // reset to original inexistent slot (2.2.2.1)
+-			host.env.StateDB.AddRefund(resetClearRefund)
+-		} else { // reset to original existing slot (2.2.2.2)
+-			host.env.StateDB.AddRefund(cleanRefund)
+-		}
+-	}
+-	return evmc.StorageModifiedAgain
+-}
+-
+-func (host *hostContext) GetBalance(addr evmc.Address) evmc.Hash {
+-	return evmc.Hash(common.BigToHash(host.env.StateDB.GetBalance(common.Address(addr)).ToBig()))
+-}
+-
+-func (host *hostContext) GetCodeSize(addr evmc.Address) int {
+-	return host.env.StateDB.GetCodeSize(common.Address(addr))
+-}
+-
+-func (host *hostContext) GetCodeHash(evmcAddr evmc.Address) evmc.Hash {
+-	addr := common.Address(evmcAddr)
+-	if host.env.StateDB.Empty(addr) {
+-		return evmc.Hash{}
+-	}
+-	return evmc.Hash(host.env.StateDB.GetCodeHash(addr))
+-}
+-
+-func (host *hostContext) GetCode(addr evmc.Address) []byte {
+-	return host.env.StateDB.GetCode(common.Address(addr))
+-}
+-
+-func (host *hostContext) Selfdestruct(evmcAddr evmc.Address, evmcBeneficiary evmc.Address) {
+-	addr := common.Address(evmcAddr)
+-	beneficiary := common.Address(evmcBeneficiary)
+-	db := host.env.StateDB
+-	if !db.HasSelfDestructed(addr) {
+-		db.AddRefund(vars.SelfdestructRefundGas)
+-	}
+-	db.AddBalance(beneficiary, db.GetBalance(addr))
+-	db.SelfDestruct(addr)
+-}
+-
+-func (host *hostContext) GetTxContext() evmc.TxContext {
+-	return evmc.TxContext{
+-		GasPrice:   evmc.Hash(common.BigToHash(host.env.GasPrice)),
+-		Origin:     evmc.Address(host.env.TxContext.Origin),
+-		Coinbase:   evmc.Address(host.env.Context.Coinbase),
+-		Number:     host.env.Context.BlockNumber.Int64(),
+-		Timestamp:  int64(host.env.Context.Time),
+-		GasLimit:   int64(host.env.Context.GasLimit),
+-		Difficulty: evmc.Hash(common.BigToHash(host.env.Context.Difficulty)),
+-		ChainID:    evmc.Hash(common.BigToHash(host.env.chainConfig.GetChainID())),
+-	}
+-}
+-
+-func (host *hostContext) GetBlockHash(number int64) evmc.Hash {
+-	b := host.env.Context.BlockNumber.Int64()
+-	if number >= (b-256) && number < b {
+-		return evmc.Hash(host.env.Context.GetHash(uint64(number)))
+-	}
+-	return evmc.Hash{}
+-}
+-
+-func (host *hostContext) EmitLog(addr evmc.Address, evmcTopics []evmc.Hash, data []byte) {
+-	topics := make([]common.Hash, len(evmcTopics))
+-	for i, t := range evmcTopics {
+-		topics[i] = common.Hash(t)
+-	}
+-	host.env.StateDB.AddLog(&types.Log{
+-		Address:     common.Address(addr),
+-		Topics:      topics,
+-		Data:        data,
+-		BlockNumber: host.env.Context.BlockNumber.Uint64(),
+-	})
+-}
+-
+-func (host *hostContext) Call(kind evmc.CallKind,
+-	evmcDestination evmc.Address, evmcSender evmc.Address, valueBytes evmc.Hash, input []byte, gas int64, depth int,
+-	static bool, saltBytes evmc.Hash) (output []byte, gasLeft int64, createAddrEvmc evmc.Address, err error) {
+-
+-	destination := common.Address(evmcDestination)
+-
+-	var createAddr common.Address
+-
+-	gasU := uint64(gas)
+-	var gasLeftU uint64
+-
+-	value := new(uint256.Int)
+-	value.SetBytes(valueBytes[:])
+-
+-	salt := big.NewInt(0)
+-	salt.SetBytes(saltBytes[:])
+-
+-	switch kind {
+-	case evmc.Call:
+-		if static {
+-			output, gasLeftU, err = host.env.StaticCall(host.contract, destination, input, gasU)
+-		} else {
+-			output, gasLeftU, err = host.env.Call(host.contract, destination, input, gasU, value)
+-		}
+-	case evmc.DelegateCall:
+-		output, gasLeftU, err = host.env.DelegateCall(host.contract, destination, input, gasU)
+-	case evmc.CallCode:
+-		output, gasLeftU, err = host.env.CallCode(host.contract, destination, input, gasU, value)
+-	case evmc.Create:
+-		var createOutput []byte
+-		createOutput, createAddr, gasLeftU, err = host.env.Create(host.contract, input, gasU, value)
+-		createAddrEvmc = evmc.Address(createAddr)
+-		isHomestead := host.env.ChainConfig().IsEnabled(host.env.ChainConfig().GetEIP7Transition, host.env.Context.BlockNumber)
+-		if !isHomestead && err == ErrCodeStoreOutOfGas {
+-			err = nil
+-		}
+-		if err == ErrExecutionReverted {
+-			// Assign return buffer from REVERT.
+-			// TODO: Bad API design: return data buffer and the code is returned in the same place. In worst case
+-			//       the code is returned also when there is not enough funds to deploy the code.
+-			output = createOutput
+-		}
+-	case evmc.Create2:
+-		var createOutput []byte
+-
+-		saltInt256 := new(uint256.Int)
+-		saltInt256.SetBytes(salt.Bytes())
+-
+-		createOutput, createAddr, gasLeftU, err = host.env.Create2(host.contract, input, gasU, value, saltInt256)
+-		createAddrEvmc = evmc.Address(createAddr)
+-		if err == ErrExecutionReverted {
+-			// Assign return buffer from REVERT.
+-			// TODO: Bad API design: return data buffer and the code is returned in the same place. In worst case
+-			//       the code is returned also when there is not enough funds to deploy the code.
+-			output = createOutput
+-		}
+-	default:
+-		panic(fmt.Errorf("EVMC: Unknown call kind %d", kind))
+-	}
+-
+-	// Map errors.
+-	if err == ErrExecutionReverted {
+-		err = evmc.Revert
+-	} else if err != nil {
+-		err = evmc.Failure
+-	}
+-
+-	gasLeft = int64(gasLeftU)
+-	return output, gasLeft, createAddrEvmc, err
+-}
+-
+-// getRevision translates ChainConfig's HF block information into EVMC revision.
+-func getRevision(env *EVM) evmc.Revision {
+-	n := env.Context.BlockNumber
+-	conf := env.ChainConfig()
+-	switch {
+-	// This is an example of choosing to use an "abstracted" idea
+-	// about chain config, where I'm choosing to prioritize "indicative" features
+-	// as identifiers for Fork-Feature-Groups. Note that this is very different
+-	// than using Feature-complete sets to assert "did Forkage."
+-	case conf.IsEnabled(conf.GetEIP2565Transition, n):
+-		panic("berlin is unsupported by EVMCv7")
+-	case conf.IsEnabled(conf.GetEIP1884Transition, n):
+-		return evmc.Istanbul
+-	case conf.IsEnabled(conf.GetEIP1283DisableTransition, n):
+-		return evmc.Petersburg
+-	case conf.IsEnabled(conf.GetEIP145Transition, n):
+-		return evmc.Constantinople
+-	case conf.IsEnabled(conf.GetEIP198Transition, n):
+-		return evmc.Byzantium
+-	case conf.IsEnabled(conf.GetEIP155Transition, n):
+-		return evmc.SpuriousDragon
+-	case conf.IsEnabled(conf.GetEIP150Transition, n):
+-		return evmc.TangerineWhistle
+-	case conf.IsEnabled(conf.GetEIP7Transition, n):
+-		return evmc.Homestead
+-	default:
+-		return evmc.Frontier
+-	}
+-}
+-
+-// Run implements Interpreter.Run().
+-func (evm *EVMC) Run(contract *Contract, input []byte, readOnly bool) (ret []byte, err error) {
+-	evm.env.depth++
+-	defer func() { evm.env.depth-- }()
+-
+-	// Don't bother with the execution if there's no code.
+-	if len(contract.Code) == 0 {
+-		return nil, nil
+-	}
+-
+-	kind := evmc.Call
+-	if evm.env.StateDB.GetCodeSize(contract.Address()) == 0 {
+-		// Guess if this is a CREATE.
+-		kind = evmc.Create
+-	}
+-
+-	// Make sure the readOnly is only set if we aren't in readOnly yet.
+-	// This makes also sure that the readOnly flag isn't removed for child calls.
+-	if readOnly && !evm.readOnly {
+-		evm.readOnly = true
+-		defer func() { evm.readOnly = false }()
+-	}
+-
+-	output, gasLeft, err := evm.instance.Execute(
+-		&hostContext{evm.env, contract},
+-		getRevision(evm.env),
+-		kind,
+-		evm.readOnly,
+-		evm.env.depth-1,
+-		int64(contract.Gas),
+-		evmc.Address(contract.Address()),
+-		evmc.Address(contract.Caller()),
+-		input,
+-		evmc.Hash(common.BigToHash(contract.value.ToBig())),
+-		contract.Code,
+-		evmc.Hash{})
+-
+-	contract.Gas = uint64(gasLeft)
+-
+-	if err == evmc.Revert {
+-		err = ErrExecutionReverted
+-	} else if evmcError, ok := err.(evmc.Error); ok && evmcError.IsInternalError() {
+-		panic(fmt.Sprintf("EVMC VM internal error: %s", evmcError.Error()))
+-	}
+-
+-	return output, err
+-}
+-
+-// CanRun implements Interpreter.CanRun().
+-func (evm *EVMC) CanRun(code []byte) bool {
+-	required := evmc.CapabilityEVM1
+-	wasmPreamble := []byte("\x00asm")
+-	if bytes.HasPrefix(code, wasmPreamble) {
+-		required = evmc.CapabilityEWASM
+-	}
+-	return evm.cap == required
++	panic("pallas: EVMC interpreters are not supported (requested " + config + ")")
+ }
+diff --git a/eth/backend.go b/eth/backend.go
+index de71f94..ba444dc 100644
+--- a/eth/backend.go
++++ b/eth/backend.go
+@@ -30,7 +30,6 @@ import (
+ 	"github.com/ethereum/go-ethereum/consensus"
+ 	"github.com/ethereum/go-ethereum/consensus/beacon"
+ 	"github.com/ethereum/go-ethereum/consensus/clique"
+-	"github.com/ethereum/go-ethereum/consensus/lyra2"
+ 	"github.com/ethereum/go-ethereum/core"
+ 	"github.com/ethereum/go-ethereum/core/bloombits"
+ 	"github.com/ethereum/go-ethereum/core/rawdb"
+@@ -57,7 +56,6 @@ import (
+ 	"github.com/ethereum/go-ethereum/p2p/enode"
+ 	"github.com/ethereum/go-ethereum/params"
+ 	"github.com/ethereum/go-ethereum/params/types/coregeth"
+-	"github.com/ethereum/go-ethereum/params/types/ctypes"
+ 	"github.com/ethereum/go-ethereum/params/types/goethereum"
+ 	"github.com/ethereum/go-ethereum/params/vars"
+ 	"github.com/ethereum/go-ethereum/rlp"
+@@ -161,14 +159,7 @@ func New(stack *node.Node, config *ethconfig.Config) (*Ethereum, error) {
+ 		return nil, err
+ 	}
+ 
+-	var lyra2Config *lyra2.Config
+-	if config.Genesis != nil && config.Genesis.Config != nil {
+-		if config.Genesis.Config.GetConsensusEngineType() == ctypes.ConsensusEngineT_Lyra2 {
+-			lyra2Config = &lyra2.Config{}
+-		}
+-	}
+-
+-	engine := ethconfig.CreateConsensusEngine(stack, &ethashConfig, cliqueConfig, lyra2Config, config.Miner.Notify, config.Miner.Noverify, chainDb)
++	engine := ethconfig.CreateConsensusEngine(stack, &ethashConfig, cliqueConfig, config.Miner.Notify, config.Miner.Noverify, chainDb)
+ 
+ 	chainConfig, err := core.LoadChainConfig(chainDb, config.Genesis)
+ 	if err != nil {
+diff --git a/eth/ethconfig/config.go b/eth/ethconfig/config.go
+index 881feee..1d0b049 100644
+--- a/eth/ethconfig/config.go
++++ b/eth/ethconfig/config.go
+@@ -29,7 +29,6 @@ import (
+ 	"github.com/ethereum/go-ethereum/consensus/beacon"
+ 	"github.com/ethereum/go-ethereum/consensus/clique"
+ 	"github.com/ethereum/go-ethereum/consensus/ethash"
+-	"github.com/ethereum/go-ethereum/consensus/lyra2"
+ 	"github.com/ethereum/go-ethereum/core/txpool/blobpool"
+ 	"github.com/ethereum/go-ethereum/core/txpool/legacypool"
+ 	"github.com/ethereum/go-ethereum/eth/downloader"
+@@ -235,13 +234,11 @@ type Config struct {
+ }
+ 
+ // CreateConsensusEngine creates a consensus engine for the given chain configuration.
+-func CreateConsensusEngine(stack *node.Node, ethashConfig *ethash.Config, cliqueConfig *ctypes.CliqueConfig, lyra2Config *lyra2.Config, notify []string, noverify bool, db ethdb.Database) consensus.Engine {
++func CreateConsensusEngine(stack *node.Node, ethashConfig *ethash.Config, cliqueConfig *ctypes.CliqueConfig, notify []string, noverify bool, db ethdb.Database) consensus.Engine {
+ 	// If proof-of-authority is requested, set it up
+ 	var engine consensus.Engine
+ 	if cliqueConfig != nil {
+ 		engine = clique.New(cliqueConfig, db)
+-	} else if lyra2Config != nil {
+-		engine = lyra2.New(lyra2Config, notify, noverify)
+ 	} else {
+ 		switch ethashConfig.PowMode {
+ 		case ethash.ModeFake:
+diff --git a/go.mod b/go.mod
+index 69159bd..ab7f2ab 100644
+--- a/go.mod
++++ b/go.mod
+@@ -19,17 +19,14 @@ require (
+ 	github.com/crate-crypto/go-ipa v0.0.0-20231025140028-3c0104f4b233
+ 	github.com/crate-crypto/go-kzg-4844 v0.7.0
+ 	github.com/davecgh/go-spew v1.1.1
+-	github.com/deckarep/golang-set v1.8.0
+ 	github.com/deckarep/golang-set/v2 v2.3.1
+ 	github.com/dop251/goja v0.0.0-20230806174421-c933cf95e127
+ 	github.com/edsrzf/mmap-go v1.1.0
+ 	github.com/etclabscore/go-openrpc-reflect v0.0.37
+ 	github.com/ethereum/c-kzg-4844 v0.4.0
+-	github.com/ethereum/evmc/v7 v7.5.0
+ 	github.com/fatih/color v1.13.0
+ 	github.com/ferranbt/fastssz v0.1.2
+ 	github.com/fjl/gencodec v0.0.0-20230517082657-f9840df7b83e
+-	github.com/fjl/memsize v0.0.2
+ 	github.com/fsnotify/fsnotify v1.6.0
+ 	github.com/gballet/go-libpcsclite v0.0.0-20190607065134-2772fd86a8ff
+ 	github.com/gballet/go-verkle v0.1.1-0.20231031103413-a67434b50f46
+diff --git a/go.sum b/go.sum
+index 112b0c2..b658fd4 100644
+--- a/go.sum
++++ b/go.sum
+@@ -182,8 +182,6 @@ github.com/cyberdelia/templates v0.0.0-20141128023046-ca7fffd4298c/go.mod h1:GyV
+ github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
+ github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
+ github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
+-github.com/deckarep/golang-set v1.8.0 h1:sk9/l/KqpunDwP7pSjUg0keiOOLEnOBHzykLrsPppp4=
+-github.com/deckarep/golang-set v1.8.0/go.mod h1:5nI87KwE7wgsBU1F4GKAw2Qod7p5kyS383rP6+o6qqo=
+ github.com/deckarep/golang-set/v2 v2.3.1 h1:vjmkvJt/IV27WXPyYQpAh4bRyWJc5Y435D17XQ9QU5A=
+ github.com/deckarep/golang-set/v2 v2.3.1/go.mod h1:VAky9rY/yGXJOLEDv3OMci+7wtDpOF4IN+y82NBOac4=
+ github.com/decred/dcrd/crypto/blake256 v1.0.0 h1:/8DMNYp9SGi5f0w7uCm6d6M4OU2rGFK09Y2A4Xv7EE0=
+@@ -220,8 +218,6 @@ github.com/etclabscore/go-openrpc-reflect v0.0.37 h1:IH0e7JqIvR9OhbbFWi/BHIkXrqb
+ github.com/etclabscore/go-openrpc-reflect v0.0.37/go.mod h1:0404Ky3igAasAOpyj1eESjstTyneBAIk5PgJFbK4s5E=
+ github.com/ethereum/c-kzg-4844 v0.4.0 h1:3MS1s4JtA868KpJxroZoepdV0ZKBp3u/O5HcZ7R3nlY=
+ github.com/ethereum/c-kzg-4844 v0.4.0/go.mod h1:VewdlzQmpT5QSrVhbBuGoCdFJkpaJlO1aQputP83wc0=
+-github.com/ethereum/evmc/v7 v7.5.0 h1:vwKcs1DINXqvaymranmlpO64fysJJkirCCJ+kkaPaCs=
+-github.com/ethereum/evmc/v7 v7.5.0/go.mod h1:q2Q0rCSUlIkngd+mZwfCzEUbvB0IIopH1+7hcs9QuDg=
+ github.com/fasthttp-contrib/websocket v0.0.0-20160511215533-1f3b11f56072/go.mod h1:duJ4Jxv5lDcvg4QuQr0oowTf7dz4/CR8NtyCooz9HL8=
+ github.com/fatih/color v1.13.0 h1:8LOYc1KYPPmyKMuN8QV2DNRWNbLo6LZ0iLs8+mlH53w=
+ github.com/fatih/color v1.13.0/go.mod h1:kLAiJbzzSOZDVNGyDpeOxJ47H46qBXwg5ILebYFFOfk=
+@@ -230,8 +226,6 @@ github.com/ferranbt/fastssz v0.1.2 h1:Dky6dXlngF6Qjc+EfDipAkE83N5I5DE68bY6O0VLNP
+ github.com/ferranbt/fastssz v0.1.2/go.mod h1:X5UPrE2u1UJjxHA8X54u04SBwdAQjG2sFtWs39YxyWs=
+ github.com/fjl/gencodec v0.0.0-20230517082657-f9840df7b83e h1:bBLctRc7kr01YGvaDfgLbTwjFNW5jdp5y5rj8XXBHfY=
+ github.com/fjl/gencodec v0.0.0-20230517082657-f9840df7b83e/go.mod h1:AzA8Lj6YtixmJWL+wkKoBGsLWy9gFrAzi4g+5bCKwpY=
+-github.com/fjl/memsize v0.0.2 h1:27txuSD9or+NZlnOWdKUxeBzTAUkWCVh+4Gf2dWFOzA=
+-github.com/fjl/memsize v0.0.2/go.mod h1:VvhXpOYNQvB+uIk2RvXzuaQtkQJzzIx6lSBe1xv7hi0=
+ github.com/flosch/pongo2 v0.0.0-20190707114632-bbf5a6c351f4/go.mod h1:T9YF2M40nIgbVgp3rreNmTged+9HrbNTIQf1PsaIiTA=
+ github.com/fsnotify/fsnotify v1.4.7/go.mod h1:jwhsz4b93w/PPRr/qN1Yymfu8t87LnFCMoQvtojpjFo=
+ github.com/fsnotify/fsnotify v1.4.9/go.mod h1:znqG4EE+3YCdAaPaxE2ZRY/06pZUdp0tY4IgpuI1SZQ=
+diff --git a/internal/debug/flags.go b/internal/debug/flags.go
+index dac878a..f55c5b0 100644
+--- a/internal/debug/flags.go
++++ b/internal/debug/flags.go
+@@ -30,7 +30,6 @@ import (
+ 	"github.com/ethereum/go-ethereum/log"
+ 	"github.com/ethereum/go-ethereum/metrics"
+ 	"github.com/ethereum/go-ethereum/metrics/exp"
+-	"github.com/fjl/memsize/memsizeui"
+ 	"github.com/mattn/go-colorable"
+ 	"github.com/mattn/go-isatty"
+ 	"github.com/urfave/cli/v2"
+@@ -38,7 +37,6 @@ import (
+ 	"gopkg.in/natefinch/lumberjack.v2"
+ )
+ 
+-var Memsize memsizeui.Handler
+ 
+ var (
+ 	verbosityFlag = &cli.IntFlag{
+@@ -313,7 +311,6 @@ func StartPProf(address string, withMetrics bool) {
+ 	if withMetrics {
+ 		exp.Exp(metrics.DefaultRegistry)
+ 	}
+-	http.Handle("/memsize/", http.StripPrefix("/memsize", &Memsize))
+ 	log.Info("Starting pprof server", "addr", fmt.Sprintf("http://%s/debug/pprof", address))
+ 	go func() {
+ 		if err := http.ListenAndServe(address, nil); err != nil {

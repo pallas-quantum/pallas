@@ -12,7 +12,7 @@ export default async function MinersPage() {
   return (
     <div className="grid gap-6">
       <PageTitle title="Miners" sub={`last ${formatInt(data.window)} blocks`}>
-        <p className="max-w-2xl text-sm text-mist">Share of recent blocks by coinbase address. Rewards are the block subsidy plus tips plus the miner&apos;s 30% of the base fee.</p>
+        <p className="max-w-2xl text-sm text-mist">Share of recent blocks by coinbase address. Rewards are the block subsidy plus tips; the base fee is burned until the fee-split fork, after which the miner receives 30% of it.</p>
       </PageTitle>
       <Card>
         <Table head={['Rank', 'Miner', 'Blocks', 'Share', 'Rewards', 'Last block']}>

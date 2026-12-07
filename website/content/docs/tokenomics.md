@@ -42,7 +42,7 @@ Pallas uses EIP-1559 base-fee mechanics:
 - **Priority fee (tip):** 100% to the miner.
 - **Base fee:** proposed 70% burned, 30% to the miner.
 
-The 30% miner share runs on the devnet and testnet (patch 0008); the mainnet value is fixed at the parameter freeze (ADR-0003). It adds revenue to a security budget that halves every four years. It also lets a miner fill its own blocks for 70% of the base fee instead of 100%, which weakens one of EIP-1559's protections against fee manipulation. Testnet data will inform the final value.
+The 30% miner share is implemented (patch 0008) but **not active yet**: the testnet and devnet launched without it and burn the whole base fee. It switches on at a scheduled fork block, announced in advance. The mainnet value is fixed at the parameter freeze (ADR-0003). It adds revenue to a security budget that halves every four years. It also lets a miner fill its own blocks for 70% of the base fee instead of 100%, which weakens one of EIP-1559's protections against fee manipulation. Testnet data will inform the final value.
 
 ## Nothing else
 

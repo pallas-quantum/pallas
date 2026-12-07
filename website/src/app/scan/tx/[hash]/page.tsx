@@ -5,6 +5,7 @@ import { CopyButton } from '@/components/CopyButton';
 import { AddrLink, ago, Card, Method, PageTitle, PAL, Rows, Status, utc, gwei } from '@/components/scan/ui';
 import { formatInt } from '@/lib/format';
 import { getTx, KEY_REGISTRY } from '@/lib/scan/data';
+import { minerShareBps } from '@/lib/feeSplit';
 import { scanNet } from '@/lib/scan/net';
 
 export const dynamic = 'force-dynamic';
@@ -33,7 +34,8 @@ function Blob({ label, hex }: { label: string; hex: string }) {
 export default async function TxPage({ params }: { params: Promise<{ hash: string }> }) {
   const { hash } = await params;
   if (!/^0x[0-9a-f]{64}$/i.test(hash)) notFound();
-  const data = await getTx(await scanNet(), hash);
+  const net = await scanNet();
+  const data = await getTx(net, hash);
   if (!data) notFound();
   const t = data.row;
   const raw = data.raw;
@@ -80,7 +82,14 @@ export default async function TxPage({ params }: { params: Promise<{ hash: strin
                 </span>
               ),
             },
-            t && data.baseFee !== null && { label: 'Burned', value: <span className="font-mono">{PAL((t.gasUsed * data.baseFee * 7000n) / 10000n, 18)}</span>, hint: '70% of the base fee; 30% goes to the miner' },
+            t && data.baseFee !== null && (() => {
+              const share = minerShareBps(net, t.block);
+              return {
+                label: 'Burned',
+                value: <span className="font-mono">{PAL((t.gasUsed * data.baseFee * (10000n - share)) / 10000n, 18)}</span>,
+                hint: share ? `${Number(10000n - share) / 100}% of the base fee; the miner receives the rest` : 'The whole base fee',
+              };
+            })(),
             { label: 'Transaction type', value: <span className="font-mono">{t?.type ?? raw?.type}{isPq ? ' (Pallas post-quantum transaction)' : ''}</span> },
             { label: 'Nonce', value: <span className="font-mono">{t?.nonce ?? raw?.nonce}</span> },
           ]}

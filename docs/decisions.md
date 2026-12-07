@@ -34,6 +34,8 @@ Proposal from the project brief: 70 % burned / 30 % to the miner.
 
 **Status (2026-12-05).** Implemented as patch 0008 (`pallas.BaseFeeMinerShareBps`, 3000 on every Pallas chain ID) and verified to the wei on the devnet (`reference/pq-tx/scripts/feesplit-devnet.mjs`). Decided for devnet and testnet. Owner of the mainnet value: the project owner, at the parameter freeze (Phase 5), from testnet fee data.
 
+**Correction (2026-12-07).** The testnet and devnet binaries were built before patch 0008 was committed, so both networks burn the whole base fee. Releasing a node with 0008 would fork them at the first block with a transaction. Patch 0008 is therefore held back (`node/pending/`) and will be activated at a scheduled fork block on each network.
+
 ## ADR-0004 — Account authentication via KeyRegistry predeploy · Proposed
 
 Options: (a) address = hash(pk), no rotation; (b) new account-RLP field `authKey` (changes the state trie format and breaks tooling); (c) **ownerless predeploy contract storing `authKeyHash` per address, read by the node during validation**; (d) smart-contract wallets only (ERC-4337 style).

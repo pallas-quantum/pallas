@@ -1,0 +1,791 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Pallas <dev@pallas.re>
+Date: Fri, 4 Dec 2026 19:20:04 +0700
+Subject: [PATCH] pallas: type-0x50 ML-DSA-65 transactions (patch 0005)
+
+- core/types: PallasTx (13-field pqtx-v1 encoding, strict decode with a
+  re-encoding check) and PallasSigner (ML-DSA-65, ctx PALLAS-TX-v1, via
+  Go's crypto/mldsa). Reproduces reference/pq-tx vectors byte for byte.
+- MakeSigner/LatestSigner return PallasSigner on Pallas networks.
+- State transition: only type 0x50 on Pallas; sender binding checked
+  against the KeyRegistry slot (address derivation when unset); intrinsic
+  gas + 4 gas per key/signature byte + 3000 for verification.
+- Txpool: type check before the Accept bitmask (1<<0x50 overflows), auth
+  gas, sender binding; legacy pool holds type 0x50.
+- RPC: transactions expose scheme, publicKey and signature, no v/r/s.
+- go.mod: go 1.27 (crypto/mldsa).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ consensus/pallas/pallas.go           |  17 +++
+ core/state_transition.go             |  26 ++++
+ core/txpool/legacypool/legacypool.go |   4 +-
+ core/txpool/validation.go            |  17 ++-
+ core/types/pallas_signer.go          | 181 +++++++++++++++++++++++++++
+ core/types/transaction.go            |   2 +
+ core/types/transaction_signing.go    |  11 ++
+ core/types/tx_pallas.go              | 141 +++++++++++++++++++++
+ core/types/tx_pallas_test.go         | 145 +++++++++++++++++++++
+ go.mod                               |   2 +-
+ internal/ethapi/api.go               |  24 ++++
+ 11 files changed, 567 insertions(+), 3 deletions(-)
+ create mode 100644 core/types/pallas_signer.go
+ create mode 100644 core/types/tx_pallas.go
+ create mode 100644 core/types/tx_pallas_test.go
+
+diff --git a/consensus/pallas/pallas.go b/consensus/pallas/pallas.go
+index 730a7ae..c8863bf 100644
+--- a/consensus/pallas/pallas.go
++++ b/consensus/pallas/pallas.go
+@@ -13,6 +13,7 @@ import (
+ 	"math/big"
+ 
+ 	"github.com/holiman/uint256"
++	"golang.org/x/crypto/sha3"
+ )
+ 
+ // Chain IDs of the Pallas networks (ADR-0006).
+@@ -126,3 +127,19 @@ func CalcDifficulty(anchorTime uint64, anchorDifficulty *big.Int, parentNumber *
+ 	}
+ 	return d
+ }
++
++// KeyRegistryAddress is the ownerless system contract that stores each
++// rotated account's authentication-key hash (ADR-0004).
++var KeyRegistryAddress = [20]byte{18: 0xae, 19: 0x01}
++
++// RegistrySlot is the storage slot of mapping(address => bytes32) at slot 0
++// for account: keccak256(pad32(account) || pad32(0)), as Solidity lays it out.
++func RegistrySlot(account [20]byte) [32]byte {
++	var buf [64]byte
++	copy(buf[12:32], account[:])
++	var out [32]byte
++	h := sha3.NewLegacyKeccak256()
++	h.Write(buf[:])
++	copy(out[:], h.Sum(nil))
++	return out
++}
+diff --git a/core/state_transition.go b/core/state_transition.go
+index 226ac2b..0a1d606 100644
+--- a/core/state_transition.go
++++ b/core/state_transition.go
+@@ -22,6 +22,7 @@ import (
+ 	"math/big"
+ 
+ 	"github.com/ethereum/go-ethereum/common"
++	"github.com/ethereum/go-ethereum/consensus/pallas"
+ 	cmath "github.com/ethereum/go-ethereum/common/math"
+ 	"github.com/ethereum/go-ethereum/core/types"
+ 	"github.com/ethereum/go-ethereum/core/vm"
+@@ -145,6 +146,10 @@ type Message struct {
+ 	// account nonce in state. It also disables checking that the sender is an EOA.
+ 	// This field will be set to true for operations like RPC eth_call.
+ 	SkipAccountChecks bool
++
++	// Pallas (patch 0005): the type-0x50 transaction this message came from,
++	// nil for calls and non-Pallas transactions.
++	PallasTx *types.Transaction
+ }
+ 
+ // TransactionToMessage converts a transaction into a Message.
+@@ -167,6 +172,9 @@ func TransactionToMessage(tx *types.Transaction, s types.Signer, baseFee *big.In
+ 	if baseFee != nil {
+ 		msg.GasPrice = cmath.BigMin(msg.GasPrice.Add(msg.GasTipCap, baseFee), msg.GasFeeCap)
+ 	}
++	if tx.Type() == types.PallasTxType {
++		msg.PallasTx = tx
++	}
+ 	var err error
+ 	msg.From, err = types.Sender(s, tx)
+ 	return msg, err
+@@ -287,6 +295,17 @@ func (st *StateTransition) preCheck() error {
+ 			return fmt.Errorf("%w: address %v, nonce: %d", ErrNonceMax,
+ 				msg.From.Hex(), stNonce)
+ 		}
++		// Pallas (patch 0005): only type-0x50 transactions, and the public key must be
++		// authorised for the sender (address derivation or KeyRegistry entry).
++		if pallas.IsPallasChainID(st.evm.ChainConfig().GetChainID()) {
++			if msg.PallasTx == nil {
++				return fmt.Errorf("%w: only type-0x50 transactions are valid on Pallas", ErrTxTypeNotSupported)
++			}
++			registered := st.state.GetState(common.Address(pallas.KeyRegistryAddress), common.Hash(pallas.RegistrySlot(msg.From)))
++			if err := types.CheckPallasSenderBinding(msg.PallasTx, registered); err != nil {
++				return fmt.Errorf("%w: address %v", err, msg.From.Hex())
++			}
++		}
+ 		// Make sure the sender is an EOA
+ 		codeHash := st.state.GetCodeHash(msg.From)
+ 		if codeHash != (common.Hash{}) && codeHash != types.EmptyCodeHash {
+@@ -427,6 +446,13 @@ func (st *StateTransition) TransitionDb() (*ExecutionResult, error) {
+ 	if err != nil {
+ 		return nil, err
+ 	}
++	if msg.PallasTx != nil {
++		auth := types.PallasIntrinsicAuthGas(msg.PallasTx)
++		if gas+auth < gas {
++			return nil, ErrGasUintOverflow
++		}
++		gas += auth
++	}
+ 	if st.gasRemaining < gas {
+ 		return nil, fmt.Errorf("%w: have %d, want %d", ErrIntrinsicGas, st.gasRemaining, gas)
+ 	}
+diff --git a/core/txpool/legacypool/legacypool.go b/core/txpool/legacypool/legacypool.go
+index 86a175f..dc15960 100644
+--- a/core/txpool/legacypool/legacypool.go
++++ b/core/txpool/legacypool/legacypool.go
+@@ -277,7 +277,9 @@ func New(config Config, chain BlockChain) *LegacyPool {
+ // pool, specifically, whether it is a Legacy, AccessList or Dynamic transaction.
+ func (pool *LegacyPool) Filter(tx *types.Transaction) bool {
+ 	switch tx.Type() {
+-	case types.LegacyTxType, types.AccessListTxType, types.DynamicFeeTxType:
++	// Pallas (patch 0005): type 0x50 lives in the legacy pool; ValidateTransaction
++	// restricts each network to its permitted types.
++	case types.LegacyTxType, types.AccessListTxType, types.DynamicFeeTxType, types.PallasTxType:
+ 		return true
+ 	default:
+ 		return false
+diff --git a/core/txpool/validation.go b/core/txpool/validation.go
+index 4dbe394..e6b6d84 100644
+--- a/core/txpool/validation.go
++++ b/core/txpool/validation.go
+@@ -23,6 +23,7 @@ import (
+ 	"math/big"
+ 
+ 	"github.com/ethereum/go-ethereum/common"
++	"github.com/ethereum/go-ethereum/consensus/pallas"
+ 	"github.com/ethereum/go-ethereum/core"
+ 	"github.com/ethereum/go-ethereum/core/state"
+ 	"github.com/ethereum/go-ethereum/core/types"
+@@ -56,7 +57,14 @@ type ValidationOptions struct {
+ // rules without duplicating code and running the risk of missed updates.
+ func ValidateTransaction(tx *types.Transaction, head *types.Header, signer types.Signer, opts *ValidationOptions) error {
+ 	// Ensure transactions not implemented by the calling pool are rejected
+-	if opts.Accept&(1<<tx.Type()) == 0 {
++	// Pallas (patch 0005): only type 0x50 on Pallas networks. Checked before the
++	// Accept bitmask, which cannot represent type 0x50 (1<<80 overflows).
++	isPallas := pallas.IsPallasChainID(opts.Config.GetChainID())
++	if isPallas {
++		if tx.Type() != types.PallasTxType {
++			return fmt.Errorf("%w: only type-0x50 transactions are valid on Pallas", core.ErrTxTypeNotSupported)
++		}
++	} else if tx.Type() == types.PallasTxType || opts.Accept&(1<<tx.Type()) == 0 {
+ 		return fmt.Errorf("%w: tx type %v not supported by this pool", core.ErrTxTypeNotSupported, tx.Type())
+ 	}
+ 	// Before performing any expensive validations, sanity check that the tx is
+@@ -109,6 +117,7 @@ func ValidateTransaction(tx *types.Transaction, head *types.Header, signer types
+ 	if err != nil {
+ 		return err
+ 	}
++	intrGas += types.PallasIntrinsicAuthGas(tx)
+ 	if tx.Gas() < intrGas {
+ 		return fmt.Errorf("%w: gas %v, minimum needed %v", core.ErrIntrinsicGas, tx.Gas(), intrGas)
+ 	}
+@@ -208,6 +217,12 @@ func ValidateTransactionWithState(tx *types.Transaction, signer types.Signer, op
+ 		log.Error("Transaction sender recovery failed", "err", err)
+ 		return err
+ 	}
++	if tx.Type() == types.PallasTxType {
++		registered := opts.State.GetState(common.Address(pallas.KeyRegistryAddress), common.Hash(pallas.RegistrySlot(from)))
++		if err := types.CheckPallasSenderBinding(tx, registered); err != nil {
++			return err
++		}
++	}
+ 	next := opts.State.GetNonce(from)
+ 	if next > tx.Nonce() {
+ 		return fmt.Errorf("%w: next nonce %v, tx nonce %v", core.ErrNonceTooLow, next, tx.Nonce())
+diff --git a/core/types/pallas_signer.go b/core/types/pallas_signer.go
+new file mode 100644
+index 0000000..1850ff4
+--- /dev/null
++++ b/core/types/pallas_signer.go
+@@ -0,0 +1,181 @@
++// Copyright 2026 The Pallas Authors
++// This file is part of the Pallas fork of core-geth (LGPL-3.0).
++
++package types
++
++import (
++	"bytes"
++	"crypto/mldsa"
++	"errors"
++	"fmt"
++	"math/big"
++
++	"github.com/ethereum/go-ethereum/common"
++	"github.com/ethereum/go-ethereum/crypto"
++)
++
++const (
++	PallasSchemeMLDSA65  = 1
++	PallasPublicKeySize  = 1952
++	PallasSignatureSize  = 3309
++	PallasSigContext     = "PALLAS-TX-v1"
++	pallasAuthKeyDomain  = "PALLAS-AUTHKEY-v1"
++	pallasAuthBytePrice  = 4    // gas per public-key/signature byte (provisional)
++	pallasVerifyGas      = 3000 // gas for one ML-DSA-65 verification (provisional)
++)
++
++var (
++	ErrPallasScheme        = errors.New("pallas: unsupported signature scheme")
++	ErrPallasPublicKey     = errors.New("pallas: malformed ML-DSA-65 public key")
++	ErrPallasSignatureSize = errors.New("pallas: signature must be 3309 bytes")
++	ErrPallasSignature     = errors.New("pallas: ML-DSA-65 signature verification failed")
++	ErrPallasSenderBinding = errors.New("pallas: public key is not authorised for the sender")
++	errPallasNonCanonical  = errors.New("pallas: non-canonical transaction encoding")
++)
++
++// PallasAuthKeyHash = keccak256("PALLAS-AUTHKEY-v1" || scheme || publicKey).
++func PallasAuthKeyHash(scheme uint8, publicKey []byte) (common.Hash, error) {
++	if scheme != PallasSchemeMLDSA65 {
++		return common.Hash{}, ErrPallasScheme
++	}
++	if len(publicKey) != PallasPublicKeySize {
++		return common.Hash{}, ErrPallasPublicKey
++	}
++	return crypto.Keccak256Hash([]byte(pallasAuthKeyDomain), []byte{scheme}, publicKey), nil
++}
++
++// PallasAddress is the address of an account that has never rotated its key.
++func PallasAddress(publicKey []byte) (common.Address, error) {
++	h, err := PallasAuthKeyHash(PallasSchemeMLDSA65, publicKey)
++	if err != nil {
++		return common.Address{}, err
++	}
++	return common.BytesToAddress(h[12:]), nil
++}
++
++// PallasIntrinsicAuthGas is the extra intrinsic gas of a type-0x50 transaction:
++// bytes of public key and signature plus one verification.
++func PallasIntrinsicAuthGas(tx *Transaction) uint64 {
++	inner, ok := tx.inner.(*PallasTx)
++	if !ok {
++		return 0
++	}
++	return pallasAuthBytePrice*uint64(len(inner.PublicKey)+len(inner.Signature)) + pallasVerifyGas
++}
++
++// PallasAuth exposes the authentication fields for RPC and the state
++// transition. ok is false for non-Pallas transactions.
++func (tx *Transaction) PallasAuth() (from common.Address, scheme uint8, publicKey, signature []byte, ok bool) {
++	inner, isPallas := tx.inner.(*PallasTx)
++	if !isPallas {
++		return common.Address{}, 0, nil, nil, false
++	}
++	return inner.From, inner.Scheme, inner.PublicKey, inner.Signature, true
++}
++
++// CheckPallasSenderBinding enforces ADR-0004. registered is the KeyRegistry
++// value for the sender (zero hash = never rotated).
++func CheckPallasSenderBinding(tx *Transaction, registered common.Hash) error {
++	inner, ok := tx.inner.(*PallasTx)
++	if !ok {
++		return ErrTxTypeNotSupported
++	}
++	keyHash, err := PallasAuthKeyHash(inner.Scheme, inner.PublicKey)
++	if err != nil {
++		return err
++	}
++	if registered == (common.Hash{}) {
++		if !bytes.Equal(keyHash[12:], inner.From[:]) {
++			return ErrPallasSenderBinding
++		}
++		return nil
++	}
++	if keyHash != registered {
++		return ErrPallasSenderBinding
++	}
++	return nil
++}
++
++// PallasSigner verifies ML-DSA-65 signatures. It is the only signer on Pallas
++// networks: every other transaction type is rejected. Sender returns the
++// declared sender after the signature verifies; whether the key is
++// authorised for that sender (address derivation or KeyRegistry) is checked
++// against state by CheckPallasSenderBinding in the txpool and state transition.
++type PallasSigner struct{ chainId *big.Int }
++
++func NewPallasSigner(chainId *big.Int) Signer {
++	return PallasSigner{chainId: new(big.Int).Set(chainId)}
++}
++
++func (s PallasSigner) ChainID() *big.Int { return s.chainId }
++
++func (s PallasSigner) Equal(s2 Signer) bool {
++	x, ok := s2.(PallasSigner)
++	return ok && x.chainId.Cmp(s.chainId) == 0
++}
++
++func (s PallasSigner) Hash(tx *Transaction) common.Hash {
++	inner, ok := tx.inner.(*PallasTx)
++	if !ok {
++		return common.Hash{}
++	}
++	return crypto.Keccak256Hash(inner.signingMessage())
++}
++
++func (s PallasSigner) SignatureValues(tx *Transaction, sig []byte) (r, s2, v *big.Int, err error) {
++	return nil, nil, nil, fmt.Errorf("%w: Pallas transactions carry ML-DSA signatures, not ECDSA values", ErrTxTypeNotSupported)
++}
++
++func (s PallasSigner) Sender(tx *Transaction) (common.Address, error) {
++	inner, ok := tx.inner.(*PallasTx)
++	if !ok {
++		return common.Address{}, ErrTxTypeNotSupported
++	}
++	if inner.ChainID == nil || inner.ChainID.Cmp(s.chainId) != 0 {
++		return common.Address{}, fmt.Errorf("%w: have %v want %v", ErrInvalidChainId, inner.ChainID, s.chainId)
++	}
++	if inner.Scheme != PallasSchemeMLDSA65 {
++		return common.Address{}, ErrPallasScheme
++	}
++	if len(inner.PublicKey) != PallasPublicKeySize {
++		return common.Address{}, ErrPallasPublicKey
++	}
++	if len(inner.Signature) != PallasSignatureSize {
++		return common.Address{}, ErrPallasSignatureSize
++	}
++	pk, err := mldsa.NewPublicKey(mldsa.MLDSA65(), inner.PublicKey)
++	if err != nil {
++		return common.Address{}, ErrPallasPublicKey
++	}
++	if err := mldsa.Verify(pk, inner.signingMessage(), inner.Signature, &mldsa.Options{Context: PallasSigContext}); err != nil {
++		return common.Address{}, ErrPallasSignature
++	}
++	return inner.From, nil
++}
++
++// SignPallasTx fills From (if zero), scheme and public key, then signs.
++// deterministic = true uses FIPS 204 deterministic signing (test vectors only).
++func SignPallasTx(inner *PallasTx, key *mldsa.PrivateKey, deterministic bool) (*Transaction, error) {
++	inner.Scheme = PallasSchemeMLDSA65
++	inner.PublicKey = key.PublicKey().Bytes()
++	if inner.From == (common.Address{}) {
++		addr, err := PallasAddress(inner.PublicKey)
++		if err != nil {
++			return nil, err
++		}
++		inner.From = addr
++	}
++	opts := &mldsa.Options{Context: PallasSigContext}
++	var sig []byte
++	var err error
++	if deterministic {
++		sig, err = key.SignDeterministic(inner.signingMessage(), opts)
++	} else {
++		sig, err = key.Sign(nil, inner.signingMessage(), opts)
++	}
++	if err != nil {
++		return nil, err
++	}
++	inner.Signature = sig
++	return NewTx(inner), nil
++}
+diff --git a/core/types/transaction.go b/core/types/transaction.go
+index 7d2e9d5..5af5a52 100644
+--- a/core/types/transaction.go
++++ b/core/types/transaction.go
+@@ -206,6 +206,8 @@ func (tx *Transaction) decodeTyped(b []byte) (TxData, error) {
+ 		inner = new(DynamicFeeTx)
+ 	case BlobTxType:
+ 		inner = new(BlobTx)
++	case PallasTxType:
++		inner = new(PallasTx)
+ 	default:
+ 		return nil, ErrTxTypeNotSupported
+ 	}
+diff --git a/core/types/transaction_signing.go b/core/types/transaction_signing.go
+index 64f323d..a5c8b5b 100644
+--- a/core/types/transaction_signing.go
++++ b/core/types/transaction_signing.go
+@@ -23,6 +23,7 @@ import (
+ 	"math/big"
+ 
+ 	"github.com/ethereum/go-ethereum/common"
++	"github.com/ethereum/go-ethereum/consensus/pallas"
+ 	"github.com/ethereum/go-ethereum/crypto"
+ 	"github.com/ethereum/go-ethereum/params/types/ctypes"
+ )
+@@ -38,6 +39,10 @@ type sigCache struct {
+ 
+ // MakeSigner returns a Signer based on the given chain config and block number.
+ func MakeSigner(config ctypes.ChainConfigurator, blockNumber *big.Int, blockTime uint64) Signer {
++	// Pallas (patch 0005): ML-DSA-65 transactions only.
++	if pallas.IsPallasChainID(config.GetChainID()) {
++		return NewPallasSigner(config.GetChainID())
++	}
+ 	var signer Signer
+ 	switch {
+ 	case config.IsEnabledByTime(config.GetEIP4844TransitionTime, &blockTime), config.IsEnabled(config.GetEIP4844Transition, blockNumber):
+@@ -64,6 +69,9 @@ func MakeSigner(config ctypes.ChainConfigurator, blockNumber *big.Int, blockTime
+ // Use this in transaction-handling code where the current block number is unknown. If you
+ // have the current block number available, use MakeSigner instead.
+ func LatestSigner(config ctypes.ChainConfigurator) Signer {
++	if pallas.IsPallasChainID(config.GetChainID()) {
++		return NewPallasSigner(config.GetChainID())
++	}
+ 	if chainID := config.GetChainID(); chainID != nil {
+ 		if config.GetEIP4844TransitionTime() != nil || config.GetEIP4844Transition() != nil {
+ 			return NewCancunSigner(chainID)
+@@ -89,6 +97,9 @@ func LatestSigner(config ctypes.ChainConfigurator) Signer {
+ // configuration are unknown. If you have a ChainConfig, use LatestSigner instead.
+ // If you have a ChainConfig and know the current block number, use MakeSigner instead.
+ func LatestSignerForChainID(chainID *big.Int) Signer {
++	if pallas.IsPallasChainID(chainID) {
++		return NewPallasSigner(chainID)
++	}
+ 	if chainID == nil {
+ 		return HomesteadSigner{}
+ 	}
+diff --git a/core/types/tx_pallas.go b/core/types/tx_pallas.go
+new file mode 100644
+index 0000000..a8ca7bf
+--- /dev/null
++++ b/core/types/tx_pallas.go
+@@ -0,0 +1,141 @@
++// Copyright 2026 The Pallas Authors
++// This file is part of the Pallas fork of core-geth (LGPL-3.0).
++
++package types
++
++import (
++	"bytes"
++	"math/big"
++
++	"github.com/ethereum/go-ethereum/common"
++	"github.com/ethereum/go-ethereum/rlp"
++)
++
++// PallasTxType is the EIP-2718 type of the Pallas post-quantum transaction.
++// Spec: docs/specs/pq-transactions.md (pqtx-v1).
++const PallasTxType = 0x50
++
++// PallasTx is authenticated with ML-DSA-65 instead of ECDSA. The RLP field
++// order is part of the protocol and must match the reference implementation.
++type PallasTx struct {
++	ChainID    *big.Int
++	Nonce      uint64
++	GasTipCap  *big.Int // maxPriorityFeePerGas
++	GasFeeCap  *big.Int // maxFeePerGas
++	Gas        uint64
++	To         *common.Address `rlp:"nil"` // nil means contract creation
++	Value      *big.Int
++	Data       []byte
++	AccessList AccessList
++	From       common.Address // explicit: a rotated key no longer derives the address
++	Scheme     uint8          // 1 = ML-DSA-65
++	PublicKey  []byte
++	Signature  []byte
++}
++
++// pallasUnsigned is PallasTx without the signature; its encoding is the
++// message signed by ML-DSA (prefixed with the type byte).
++type pallasUnsigned struct {
++	ChainID    *big.Int
++	Nonce      uint64
++	GasTipCap  *big.Int
++	GasFeeCap  *big.Int
++	Gas        uint64
++	To         *common.Address `rlp:"nil"`
++	Value      *big.Int
++	Data       []byte
++	AccessList AccessList
++	From       common.Address
++	Scheme     uint8
++	PublicKey  []byte
++}
++
++func (tx *PallasTx) copy() TxData {
++	cpy := &PallasTx{
++		Nonce:      tx.Nonce,
++		To:         copyAddressPtr(tx.To),
++		Data:       common.CopyBytes(tx.Data),
++		Gas:        tx.Gas,
++		AccessList: make(AccessList, len(tx.AccessList)),
++		From:       tx.From,
++		Scheme:     tx.Scheme,
++		PublicKey:  common.CopyBytes(tx.PublicKey),
++		Signature:  common.CopyBytes(tx.Signature),
++		ChainID:    new(big.Int),
++		GasTipCap:  new(big.Int),
++		GasFeeCap:  new(big.Int),
++		Value:      new(big.Int),
++	}
++	copy(cpy.AccessList, tx.AccessList)
++	if tx.ChainID != nil {
++		cpy.ChainID.Set(tx.ChainID)
++	}
++	if tx.GasTipCap != nil {
++		cpy.GasTipCap.Set(tx.GasTipCap)
++	}
++	if tx.GasFeeCap != nil {
++		cpy.GasFeeCap.Set(tx.GasFeeCap)
++	}
++	if tx.Value != nil {
++		cpy.Value.Set(tx.Value)
++	}
++	return cpy
++}
++
++func (tx *PallasTx) txType() byte           { return PallasTxType }
++func (tx *PallasTx) chainID() *big.Int      { return tx.ChainID }
++func (tx *PallasTx) accessList() AccessList { return tx.AccessList }
++func (tx *PallasTx) data() []byte           { return tx.Data }
++func (tx *PallasTx) gas() uint64            { return tx.Gas }
++func (tx *PallasTx) gasFeeCap() *big.Int    { return tx.GasFeeCap }
++func (tx *PallasTx) gasTipCap() *big.Int    { return tx.GasTipCap }
++func (tx *PallasTx) gasPrice() *big.Int     { return tx.GasFeeCap }
++func (tx *PallasTx) value() *big.Int        { return tx.Value }
++func (tx *PallasTx) nonce() uint64          { return tx.Nonce }
++func (tx *PallasTx) to() *common.Address    { return tx.To }
++
++func (tx *PallasTx) effectiveGasPrice(dst *big.Int, baseFee *big.Int) *big.Int {
++	if baseFee == nil {
++		return dst.Set(tx.GasFeeCap)
++	}
++	tip := dst.Sub(tx.GasFeeCap, baseFee)
++	if tip.Cmp(tx.GasTipCap) > 0 {
++		tip.Set(tx.GasTipCap)
++	}
++	return tip.Add(tip, baseFee)
++}
++
++// There are no ECDSA values; callers that read them get zeros.
++func (tx *PallasTx) rawSignatureValues() (v, r, s *big.Int) {
++	return new(big.Int), new(big.Int), new(big.Int)
++}
++
++func (tx *PallasTx) setSignatureValues(chainID, v, r, s *big.Int) {
++	tx.ChainID = chainID
++}
++
++func (tx *PallasTx) encode(b *bytes.Buffer) error { return rlp.Encode(b, tx) }
++
++// decode is strict: go-ethereum's rlp rejects non-canonical sizes, integers
++// with leading zeros and extra list elements. The re-encoding check guards
++// against anything those rules miss.
++func (tx *PallasTx) decode(input []byte) error {
++	if err := rlp.DecodeBytes(input, tx); err != nil {
++		return err
++	}
++	var buf bytes.Buffer
++	if err := tx.encode(&buf); err != nil {
++		return err
++	}
++	if !bytes.Equal(buf.Bytes(), input) {
++		return errPallasNonCanonical
++	}
++	return nil
++}
++
++func (tx *PallasTx) signingMessage() []byte {
++	enc, _ := rlp.EncodeToBytes(&pallasUnsigned{
++		tx.ChainID, tx.Nonce, tx.GasTipCap, tx.GasFeeCap, tx.Gas, tx.To, tx.Value, tx.Data, tx.AccessList, tx.From, tx.Scheme, tx.PublicKey,
++	})
++	return append([]byte{PallasTxType}, enc...)
++}
+diff --git a/core/types/tx_pallas_test.go b/core/types/tx_pallas_test.go
+new file mode 100644
+index 0000000..f15654d
+--- /dev/null
++++ b/core/types/tx_pallas_test.go
+@@ -0,0 +1,145 @@
++// Copyright 2026 The Pallas Authors
++// This file is part of the Pallas fork of core-geth (LGPL-3.0).
++
++package types
++
++import (
++	"crypto/hkdf"
++	"crypto/mldsa"
++	"crypto/sha256"
++	"encoding/binary"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"math/big"
++	"os"
++	"testing"
++
++	"github.com/ethereum/go-ethereum/common"
++)
++
++// Published by reference/pq-tx (JS) and reproduced by node/pqtx (Go).
++const pallasVectors = "../../../../reference/pq-tx/vectors/pqtx-v1.json"
++
++type pallasVectorFile struct {
++	MasterSeed string `json:"masterSeed"`
++	Cases      []struct {
++		Name                  string  `json:"name"`
++		ChainID               string  `json:"chainId"`
++		RegisteredAuthKeyHash *string `json:"registeredAuthKeyHash"`
++		Encoded               string  `json:"encoded"`
++		TxHash                string  `json:"txHash"`
++		From                  string  `json:"from"`
++	} `json:"cases"`
++}
++
++func pallasTestKey(t *testing.T, master []byte, index uint32) *mldsa.PrivateKey {
++	t.Helper()
++	info := binary.BigEndian.AppendUint32([]byte("ml-dsa-65/"), index)
++	seed, err := hkdf.Key(sha256.New, master, []byte("PALLAS-KDF-v1"), string(info), 32)
++	if err != nil {
++		t.Fatal(err)
++	}
++	key, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), seed)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return key
++}
++
++func TestPallasTxReferenceVectors(t *testing.T) {
++	raw, err := os.ReadFile(pallasVectors)
++	if err != nil {
++		t.Skipf("vectors not found (%v); run from the Pallas monorepo", err)
++	}
++	var v pallasVectorFile
++	if err := json.Unmarshal(raw, &v); err != nil {
++		t.Fatal(err)
++	}
++	master, _ := hex.DecodeString(v.MasterSeed)
++	keys := map[string]*mldsa.PrivateKey{}
++	for i := uint32(0); i < 2; i++ {
++		k := pallasTestKey(t, master, i)
++		keys[hex.EncodeToString(k.PublicKey().Bytes())] = k
++	}
++	for _, c := range v.Cases {
++		t.Run(c.Name, func(t *testing.T) {
++			enc, _ := hex.DecodeString(c.Encoded)
++			tx := new(Transaction)
++			if err := tx.UnmarshalBinary(enc); err != nil {
++				t.Fatalf("decode: %v", err)
++			}
++			if tx.Type() != PallasTxType {
++				t.Fatalf("type %d", tx.Type())
++			}
++			if hex.EncodeToString(tx.Hash().Bytes()) != c.TxHash {
++				t.Fatal("tx hash differs from the reference")
++			}
++			chainID, _ := new(big.Int).SetString(c.ChainID, 10)
++			from, err := Sender(NewPallasSigner(chainID), tx)
++			if err != nil {
++				t.Fatalf("sender: %v", err)
++			}
++			if hex.EncodeToString(from.Bytes()) != c.From {
++				t.Fatal("sender differs from the reference")
++			}
++			var registered common.Hash
++			if c.RegisteredAuthKeyHash != nil {
++				registered = common.HexToHash(*c.RegisteredAuthKeyHash)
++			}
++			if err := CheckPallasSenderBinding(tx, registered); err != nil {
++				t.Fatalf("binding: %v", err)
++			}
++			// Re-sign in the node: must equal the reference bytes exactly.
++			_, _, pk, _, _ := tx.PallasAuth()
++			inner := tx.inner.copy().(*PallasTx)
++			inner.Signature = nil
++			resigned, err := SignPallasTx(inner, keys[hex.EncodeToString(pk)], true)
++			if err != nil {
++				t.Fatal(err)
++			}
++			out, _ := resigned.MarshalBinary()
++			if hex.EncodeToString(out) != c.Encoded {
++				t.Fatal("node encoding/signature differs from the reference")
++			}
++		})
++	}
++}
++
++func TestPallasTxRejections(t *testing.T) {
++	key := pallasTestKey(t, make([]byte, 32), 0)
++	to := common.HexToAddress("0x00000000000000000000000000000000000a0e01")
++	tx, err := SignPallasTx(&PallasTx{
++		ChainID: big.NewInt(382910), Nonce: 1, GasTipCap: big.NewInt(1e9), GasFeeCap: big.NewInt(3e10),
++		Gas: 60000, To: &to, Value: big.NewInt(1), Data: []byte{},
++	}, key, false)
++	if err != nil {
++		t.Fatal(err)
++	}
++	signer := NewPallasSigner(big.NewInt(382910))
++	if _, err := Sender(signer, tx); err != nil {
++		t.Fatalf("valid tx rejected: %v", err)
++	}
++	if _, err := NewPallasSigner(big.NewInt(38291)).Sender(tx); !errors.Is(err, ErrInvalidChainId) {
++		t.Errorf("replay on another chain: %v", err)
++	}
++	tampered := tx.inner.copy().(*PallasTx)
++	tampered.Value = big.NewInt(2)
++	if _, err := signer.Sender(NewTx(tampered)); !errors.Is(err, ErrPallasSignature) {
++		t.Errorf("tampered value: %v", err)
++	}
++	if err := CheckPallasSenderBinding(tx, common.HexToHash("0x"+hex.EncodeToString(make([]byte, 31))+"ff")); !errors.Is(err, ErrPallasSenderBinding) {
++		t.Errorf("wrong registered key: %v", err)
++	}
++	legacy := NewTx(&LegacyTx{Nonce: 1, Gas: 21000, GasPrice: big.NewInt(1), To: &to, Value: big.NewInt(1)})
++	if _, err := signer.Sender(legacy); !errors.Is(err, ErrTxTypeNotSupported) {
++		t.Errorf("legacy tx accepted by the Pallas signer: %v", err)
++	}
++	enc, _ := tx.MarshalBinary()
++	if err := new(Transaction).UnmarshalBinary(append(enc, 0)); err == nil {
++		t.Error("trailing byte accepted")
++	}
++	if got := PallasIntrinsicAuthGas(tx); got != 4*(1952+3309)+3000 {
++		t.Errorf("intrinsic auth gas %d", got)
++	}
++}
+diff --git a/go.mod b/go.mod
+index ab7f2ab..7baa7a0 100644
+--- a/go.mod
++++ b/go.mod
+@@ -1,6 +1,6 @@
+ module github.com/ethereum/go-ethereum
+ 
+-go 1.21
++go 1.27
+ 
+ require (
+ 	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.2.0
+diff --git a/internal/ethapi/api.go b/internal/ethapi/api.go
+index 3ba5dd3..8429dc9 100644
+--- a/internal/ethapi/api.go
++++ b/internal/ethapi/api.go
+@@ -1476,6 +1476,11 @@ type RPCTransaction struct {
+ 	R                   *hexutil.Big      `json:"r"`
+ 	S                   *hexutil.Big      `json:"s"`
+ 	YParity             *hexutil.Uint64   `json:"yParity,omitempty"`
++
++	// Pallas (patch 0005): ML-DSA-65 authentication of type-0x50 transactions.
++	Scheme    *hexutil.Uint64 `json:"scheme,omitempty"`
++	PublicKey hexutil.Bytes   `json:"publicKey,omitempty"`
++	Signature hexutil.Bytes   `json:"signature,omitempty"`
+ }
+ 
+ // newRPCTransaction returns a transaction that will serialize to the RPC
+@@ -1550,6 +1555,25 @@ func newRPCTransaction(tx *types.Transaction, blockHash common.Hash, blockNumber
+ 		}
+ 		result.MaxFeePerBlobGas = (*hexutil.Big)(tx.BlobGasFeeCap())
+ 		result.BlobVersionedHashes = tx.BlobHashes()
++
++	case types.PallasTxType:
++		al := tx.AccessList()
++		result.Accesses = &al
++		result.ChainID = (*hexutil.Big)(tx.ChainId())
++		result.GasFeeCap = (*hexutil.Big)(tx.GasFeeCap())
++		result.GasTipCap = (*hexutil.Big)(tx.GasTipCap())
++		if baseFee != nil && blockHash != (common.Hash{}) {
++			result.GasPrice = (*hexutil.Big)(effectiveGasPrice(tx, baseFee))
++		} else {
++			result.GasPrice = (*hexutil.Big)(tx.GasFeeCap())
++		}
++		declared, scheme, publicKey, signature, _ := tx.PallasAuth()
++		sch := hexutil.Uint64(scheme)
++		result.From = declared
++		result.Scheme = &sch
++		result.PublicKey = publicKey
++		result.Signature = signature
++		result.V, result.R, result.S = nil, nil, nil // no ECDSA values
+ 	}
+ 	return result
+ }

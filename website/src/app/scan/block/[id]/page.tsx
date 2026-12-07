@@ -5,6 +5,7 @@ import { TxTableRows } from '@/components/scan/TxRows';
 import { AddrLink, ago, Card, PageTitle, PAL, Rows, utc, gwei } from '@/components/scan/ui';
 import { formatDifficulty, formatInt } from '@/lib/format';
 import { getBlock } from '@/lib/scan/data';
+import { minerShareBps } from '@/lib/feeSplit';
 import { scanNet } from '@/lib/scan/net';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +17,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function BlockPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const data = await getBlock(await scanNet(), id);
+  const net = await scanNet();
+  const data = await getBlock(net, id);
   if (!data) notFound();
   const { block: b, head, txs, extra } = data;
   const nav = 'rounded-[4px] border border-rim-strong px-2 py-0.5 text-xs text-mist hover:border-mist hover:text-starlight';
@@ -45,7 +47,7 @@ export default async function BlockPage({ params }: { params: Promise<{ id: stri
               value: b.txCount ? <Link href={`/txs?block=${b.number}`} className="text-volt hover:text-marble">{b.txCount} transaction{b.txCount === 1 ? '' : 's'}</Link> : '0 transactions',
             },
             { label: 'Mined by', value: <AddrLink address={b.miner} full /> },
-            { label: 'Block reward', value: <span className="font-mono">{PAL(b.reward, 18)}</span>, hint: 'Subsidy, plus tips, plus 30% of the base fee' },
+            { label: 'Block reward', value: <span className="font-mono">{PAL(b.reward, 18)}</span>, hint: minerShareBps(net, b.number) ? 'Subsidy, plus tips, plus 30% of the base fee' : 'Subsidy plus tips; the base fee is burned' },
             { label: 'Difficulty', value: <span className="font-mono">{formatInt(b.difficulty)} ({formatDifficulty(b.difficulty)})</span> },
             extra?.totalDifficulty != null && { label: 'Total difficulty', value: <span className="font-mono">{formatInt(extra.totalDifficulty)}</span> },
             { label: 'Size', value: <span className="font-mono">{formatInt(b.size)} bytes</span> },

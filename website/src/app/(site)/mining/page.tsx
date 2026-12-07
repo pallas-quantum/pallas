@@ -22,7 +22,7 @@ export default async function MiningPage() {
       <PageHeader
         eyebrow="Mining"
         title="Secure the chain with Proof of Work"
-        intro="Pallas blocks are produced by permissionless Ethash miners. Mining opens with the public testnet."
+        intro="Pallas blocks are produced by permissionless Ethash miners. Mining is open on the public testnet."
       />
 
       <Section label="How it works" id="how">
@@ -49,7 +49,7 @@ export default async function MiningPage() {
             { label: 'Difficulty rule', value: 'ASERT, 1 h half-life' },
             { label: 'Initial block reward', value: '1 PAL' },
             { label: 'Halving interval', value: '8,409,600 blocks (about 4 years)' },
-            { label: 'Fees to the miner', value: 'All tips and 30% of the base fee' },
+            { label: 'Fees to the miner', value: 'All tips; 30% of the base fee after the fee-split fork (not yet active)' },
             { label: 'Uncle rewards', value: 'None (uncles are invalid)' },
           ]}
         />
@@ -101,17 +101,27 @@ export default async function MiningPage() {
                 <span className="text-starlight">{sw.name}</span>
                 <span className="text-xs text-dusk">{sw.kind}</span>
               </div>
-              <Pill>Not released</Pill>
-              <span className="text-sm text-mist">Planned for {sw.plannedPhase}</span>
+              {sw.preview ? (
+                <Pill tone="aether">{sw.preview.label}</Pill>
+              ) : (
+                <Pill>Not released</Pill>
+              )}
+              {sw.preview ? (
+                <a href={sw.preview.href} className="text-sm text-aether hover:text-marble" rel="noopener noreferrer">
+                  Download and setup
+                </a>
+              ) : (
+                <span className="text-sm text-mist">Planned for {sw.plannedPhase}</span>
+              )}
             </div>
           ))}
         </div>
         <ol className="mt-10 grid max-w-2xl gap-3 text-mist">
           {[
-            'Run a synced Pallas full node with the mining RPC enabled.',
-            'Set the coinbase to an address from a Pallas wallet you control.',
-            'Point an Ethash miner at the node (solo) or at a pool’s stratum endpoint.',
-            'Watch hash rate, difficulty and found blocks in the node’s logs and metrics.',
+            'Download the Pallas node and sync the testnet (Node Setup in the docs).',
+            'Create an address in a Pallas wallet you control.',
+            'Restart the node with --mine --miner.etherbase set to that address.',
+            'Watch your blocks on the explorer’s miners page.',
           ].map((step, i) => (
             <li key={step} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-2">
               <span className="font-mono text-sm text-dusk">{i + 1}</span>

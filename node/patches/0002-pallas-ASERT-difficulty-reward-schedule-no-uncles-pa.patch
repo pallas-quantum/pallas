@@ -1,0 +1,371 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Pallas <dev@pallas.re>
+Date: Fri, 4 Dec 2026 19:10:11 +0700
+Subject: [PATCH] pallas: ASERT difficulty, reward schedule, no uncles (patches
+ 0003-0004)
+
+consensus/pallas holds the Pallas rules, gated by chain ID (38291, 382910,
+3829100) so other chains keep upstream behaviour:
+- ASERT difficulty (half-life 3600 s, 15 s target) anchored at genesis;
+  matches research/difficulty/simulate.py on 49 vectors.
+- Block reward 10^18 >> floor((n-1)/8409600) wei; total issuance equals
+  research/tokenomics exactly.
+- Uncles invalid in VerifyUncles, never selected by the miner, no rewards.
+
+Upstream tests for ethash, mutations and miner pass, except
+TestEthashCaches, which fails identically on unmodified upstream on Windows.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ consensus/ethash/consensus.go   |  11 +++
+ consensus/pallas/pallas.go      | 128 ++++++++++++++++++++++++++++++++
+ consensus/pallas/pallas_test.go | 117 +++++++++++++++++++++++++++++
+ miner/worker.go                 |   5 ++
+ params/mutations/rewards.go     |   9 +++
+ 5 files changed, 270 insertions(+)
+ create mode 100644 consensus/pallas/pallas.go
+ create mode 100644 consensus/pallas/pallas_test.go
+
+diff --git a/consensus/ethash/consensus.go b/consensus/ethash/consensus.go
+index 2802b61..1967c6c 100644
+--- a/consensus/ethash/consensus.go
++++ b/consensus/ethash/consensus.go
+@@ -30,6 +30,7 @@ import (
+ 	"github.com/ethereum/go-ethereum/consensus"
+ 	"github.com/ethereum/go-ethereum/consensus/misc"
+ 	"github.com/ethereum/go-ethereum/consensus/misc/eip1559"
++	"github.com/ethereum/go-ethereum/consensus/pallas"
+ 	"github.com/ethereum/go-ethereum/consensus/misc/eip4844"
+ 	"github.com/ethereum/go-ethereum/core/state"
+ 	"github.com/ethereum/go-ethereum/core/types"
+@@ -175,6 +176,10 @@ func (ethash *Ethash) VerifyUncles(chain consensus.ChainReader, block *types.Blo
+ 	if ethash.config.PowMode == ModeFullFake {
+ 		return nil
+ 	}
++	// Pallas (patch 0004): blocks carry no uncles.
++	if pallas.IsPallasChainID(chain.Config().GetChainID()) && len(block.Uncles()) > 0 {
++		return errTooManyUncles
++	}
+ 	// Verify that there are at most 2 uncles included in this block
+ 	if len(block.Uncles()) > maxUncles {
+ 		return errTooManyUncles
+@@ -345,6 +350,12 @@ func (ethash *Ethash) verifyHeader(chain consensus.ChainHeaderReader, header, pa
+ // the difficulty that a new block should have when created at time
+ // given the parent block's time and difficulty.
+ func (ethash *Ethash) CalcDifficulty(chain consensus.ChainHeaderReader, time uint64, parent *types.Header) *big.Int {
++	// Pallas (patch 0003): ASERT difficulty anchored at the genesis block.
++	if pallas.IsPallasChainID(chain.Config().GetChainID()) {
++		if genesis := chain.GetHeaderByNumber(0); genesis != nil {
++			return pallas.CalcDifficulty(genesis.Time, genesis.Difficulty, parent.Number, parent.Time)
++		}
++	}
+ 	return CalcDifficulty(chain.Config(), time, parent)
+ }
+ 
+diff --git a/consensus/pallas/pallas.go b/consensus/pallas/pallas.go
+new file mode 100644
+index 0000000..730a7ae
+--- /dev/null
++++ b/consensus/pallas/pallas.go
+@@ -0,0 +1,128 @@
++// Copyright 2026 The Pallas Authors
++// This file is part of the Pallas fork of core-geth (LGPL-3.0).
++
++// Package pallas holds the Pallas consensus rules that differ from upstream
++// Ethash chains: the network registry, ASERT difficulty and the block reward
++// schedule. Upstream code calls into this package behind IsPallas checks, so
++// non-Pallas chains (ETC, ETH test configs) keep their original rules.
++//
++// Specs: docs/specs/consensus.md (§4 ASERT) and docs/specs/tokenomics.md (§2).
++package pallas
++
++import (
++	"math/big"
++
++	"github.com/holiman/uint256"
++)
++
++// Chain IDs of the Pallas networks (ADR-0006).
++const (
++	MainnetChainID = 38291
++	TestnetChainID = 382910
++	DevnetChainID  = 3829100
++)
++
++// Consensus constants.
++const (
++	TargetBlockTime  = 15      // seconds
++	ASERTHalfLife    = 3600    // seconds
++	HalvingInterval  = 8409600 // blocks: 4 * 365 days at 15 s
++	MinimumDifficult = 131072
++)
++
++var (
++	minDifficulty    = big.NewInt(MinimumDifficult)
++	two256           = new(big.Int).Lsh(big.NewInt(1), 256)
++	initialRewardWei = uint256.NewInt(1_000_000_000_000_000_000) // 1 PAL
++)
++
++// IsPallasChainID reports whether chainID is one of the Pallas networks.
++func IsPallasChainID(chainID *big.Int) bool {
++	if chainID == nil || !chainID.IsUint64() {
++		return false
++	}
++	switch chainID.Uint64() {
++	case MainnetChainID, TestnetChainID, DevnetChainID:
++		return true
++	}
++	return false
++}
++
++// BlockReward returns the miner subsidy for block number in wei:
++// 10^18 >> floor((number-1) / HalvingInterval), and 0 for genesis.
++// Reaches exactly zero after 60 eras.
++func BlockReward(number *big.Int) *uint256.Int {
++	if number.Sign() <= 0 {
++		return new(uint256.Int)
++	}
++	era := new(big.Int).Sub(number, big.NewInt(1))
++	era.Div(era, big.NewInt(HalvingInterval))
++	if !era.IsUint64() || era.Uint64() >= 256 {
++		return new(uint256.Int)
++	}
++	return new(uint256.Int).Rsh(initialRewardWei, uint(era.Uint64()))
++}
++
++// asertFactor returns 65536 * 2^(frac/65536) for 0 <= frac < 65536 using the
++// aserti3-2d cubic polynomial (Bitcoin Cash). Integer-only, deterministic.
++func asertFactor(frac *big.Int) *big.Int {
++	f := frac
++	f2 := new(big.Int).Mul(f, f)
++	f3 := new(big.Int).Mul(f2, f)
++	acc := new(big.Int).Mul(big.NewInt(195_766_423_245_049), f)
++	acc.Add(acc, new(big.Int).Mul(big.NewInt(971_821_376), f2))
++	acc.Add(acc, new(big.Int).Mul(big.NewInt(5_127), f3))
++	acc.Add(acc, new(big.Int).Lsh(big.NewInt(1), 47))
++	acc.Rsh(acc, 48)
++	return acc.Add(acc, big.NewInt(65536))
++}
++
++// CalcDifficulty computes the ASERT difficulty of the block following parent,
++// anchored at the genesis block (anchorTime, anchorDifficulty):
++//
++//	exponent = floor(((parent.time - anchorTime) - 15 * parent.number) * 65536 / 3600)
++//	target   = (2^256 / anchorDifficulty) * 2^(exponent/65536)   (16.16 fixed point)
++//	difficulty = max(2^256 / target, 131072)
++//
++// Matches research/difficulty/simulate.py asert_difficulty exactly.
++func CalcDifficulty(anchorTime uint64, anchorDifficulty *big.Int, parentNumber *big.Int, parentTime uint64) *big.Int {
++	timeDelta := new(big.Int).Sub(new(big.Int).SetUint64(parentTime), new(big.Int).SetUint64(anchorTime))
++	schedule := new(big.Int).Mul(big.NewInt(TargetBlockTime), parentNumber)
++	exponent := new(big.Int).Sub(timeDelta, schedule)
++	exponent.Lsh(exponent, 16)
++	exponent.Div(exponent, big.NewInt(ASERTHalfLife)) // Euclidean division == floor for a positive divisor
++
++	shifts := new(big.Int).Rsh(exponent, 16) // arithmetic shift: floor
++	frac := new(big.Int).Sub(exponent, new(big.Int).Lsh(shifts, 16))
++
++	target := new(big.Int).Div(two256, anchorDifficulty)
++	target.Mul(target, asertFactor(frac))
++	if shifts.Sign() >= 0 {
++		if shifts.BitLen() > 16 { // absurdly far behind: clamp below via maxTarget
++			target.Set(two256)
++		} else {
++			target.Lsh(target, uint(shifts.Int64()))
++		}
++	} else {
++		neg := new(big.Int).Neg(shifts)
++		if neg.BitLen() > 16 {
++			target.SetInt64(0)
++		} else {
++			target.Rsh(target, uint(neg.Int64()))
++		}
++	}
++	target.Rsh(target, 16)
++
++	maxTarget := new(big.Int).Div(two256, minDifficulty)
++	if target.Cmp(maxTarget) > 0 {
++		target.Set(maxTarget)
++	}
++	if target.Sign() <= 0 {
++		target.SetInt64(1)
++	}
++	d := new(big.Int).Div(two256, target)
++	if d.Cmp(minDifficulty) < 0 {
++		d.Set(minDifficulty)
++	}
++	return d
++}
+diff --git a/consensus/pallas/pallas_test.go b/consensus/pallas/pallas_test.go
+new file mode 100644
+index 0000000..d4fe538
+--- /dev/null
++++ b/consensus/pallas/pallas_test.go
+@@ -0,0 +1,117 @@
++// Copyright 2026 The Pallas Authors
++// This file is part of the Pallas fork of core-geth (LGPL-3.0).
++
++package pallas
++
++import (
++	"encoding/json"
++	"math/big"
++	"os"
++	"testing"
++
++	"github.com/holiman/uint256"
++)
++
++// Vectors produced by research/difficulty/simulate.py (the reference model).
++const asertVectors = "../../../../research/difficulty/asert-vectors.json"
++
++func TestASERTMatchesPythonReference(t *testing.T) {
++	raw, err := os.ReadFile(asertVectors)
++	if err != nil {
++		t.Skipf("reference vectors not found (%v); run from the Pallas monorepo", err)
++	}
++	var v struct {
++		AnchorTime       uint64 `json:"anchorTime"`
++		AnchorDifficulty string `json:"anchorDifficulty"`
++		HalfLife         int64  `json:"halfLife"`
++		Cases            []struct {
++			ParentNumber int64  `json:"parentNumber"`
++			ParentTime   uint64 `json:"parentTime"`
++			Difficulty   string `json:"difficulty"`
++		} `json:"cases"`
++	}
++	if err := json.Unmarshal(raw, &v); err != nil {
++		t.Fatal(err)
++	}
++	if v.HalfLife != ASERTHalfLife {
++		t.Fatalf("vector half-life %d != %d", v.HalfLife, ASERTHalfLife)
++	}
++	anchor, _ := new(big.Int).SetString(v.AnchorDifficulty, 10)
++	for i, c := range v.Cases {
++		want, _ := new(big.Int).SetString(c.Difficulty, 10)
++		got := CalcDifficulty(v.AnchorTime, anchor, big.NewInt(c.ParentNumber), c.ParentTime)
++		if got.Cmp(want) != 0 {
++			t.Fatalf("case %d (parent %d @ %d): got %s, want %s", i, c.ParentNumber, c.ParentTime, got, want)
++		}
++	}
++	t.Logf("%d ASERT vectors match the Python reference", len(v.Cases))
++}
++
++func TestASERTHalvesAndDoublesPerHalfLife(t *testing.T) {
++	anchor := big.NewInt(1 << 20)
++	onSchedule := CalcDifficulty(0, anchor, big.NewInt(1000), 15000)
++	behind := CalcDifficulty(0, anchor, big.NewInt(1000), 15000+ASERTHalfLife)
++	ahead := CalcDifficulty(0, anchor, big.NewInt(1000), 15000-ASERTHalfLife)
++	if onSchedule.Cmp(anchor) != 0 {
++		t.Fatalf("on schedule: %s != anchor %s", onSchedule, anchor)
++	}
++	if new(big.Int).Mul(behind, big.NewInt(2)).Cmp(anchor) != 0 {
++		t.Fatalf("one half-life behind should halve: %s", behind)
++	}
++	if ahead.Cmp(new(big.Int).Mul(anchor, big.NewInt(2))) != 0 {
++		t.Fatalf("one half-life ahead should double: %s", ahead)
++	}
++	if CalcDifficulty(0, anchor, big.NewInt(1), 1<<40).Cmp(minDifficulty) != 0 {
++		t.Fatal("difficulty must floor at the minimum")
++	}
++}
++
++func TestBlockRewardSchedule(t *testing.T) {
++	oneEth := uint256.NewInt(1_000_000_000_000_000_000)
++	cases := []struct {
++		number int64
++		want   *uint256.Int
++	}{
++		{0, uint256.NewInt(0)},
++		{1, oneEth},
++		{HalvingInterval, oneEth},
++		{HalvingInterval + 1, uint256.NewInt(500_000_000_000_000_000)},
++		{2*HalvingInterval + 1, uint256.NewInt(250_000_000_000_000_000)},
++		{60 * HalvingInterval, uint256.NewInt(1)},
++		{60*HalvingInterval + 1, uint256.NewInt(0)},
++	}
++	for _, c := range cases {
++		if got := BlockReward(big.NewInt(c.number)); !got.Eq(c.want) {
++			t.Errorf("block %d: got %s, want %s", c.number, got, c.want)
++		}
++	}
++}
++
++// Total issuance must equal research/tokenomics/emission.py exactly.
++func TestTotalIssuance(t *testing.T) {
++	total := new(uint256.Int)
++	for era := uint64(0); era < 61; era++ {
++		r := BlockReward(new(big.Int).SetUint64(era*HalvingInterval + 1))
++		total.Add(total, new(uint256.Int).Mul(r, uint256.NewInt(HalvingInterval)))
++	}
++	want, _ := uint256.FromDecimal("16819199999999999798169600")
++	if !total.Eq(want) {
++		t.Fatalf("total issuance %s != %s", total, want)
++	}
++}
++
++func TestIsPallasChainID(t *testing.T) {
++	for _, id := range []int64{MainnetChainID, TestnetChainID, DevnetChainID} {
++		if !IsPallasChainID(big.NewInt(id)) {
++			t.Errorf("%d should be Pallas", id)
++		}
++	}
++	for _, id := range []int64{1, 61, 63, 1337} {
++		if IsPallasChainID(big.NewInt(id)) {
++			t.Errorf("%d must not be Pallas", id)
++		}
++	}
++	if IsPallasChainID(nil) {
++		t.Error("nil chain ID must not be Pallas")
++	}
++}
+diff --git a/miner/worker.go b/miner/worker.go
+index 6b2804d..ef9d0fb 100644
+--- a/miner/worker.go
++++ b/miner/worker.go
+@@ -29,6 +29,7 @@ import (
+ 	"github.com/ethereum/go-ethereum/common"
+ 	"github.com/ethereum/go-ethereum/consensus"
+ 	"github.com/ethereum/go-ethereum/consensus/misc/eip1559"
++	"github.com/ethereum/go-ethereum/consensus/pallas"
+ 	"github.com/ethereum/go-ethereum/consensus/misc/eip4844"
+ 	"github.com/ethereum/go-ethereum/core"
+ 	"github.com/ethereum/go-ethereum/core/state"
+@@ -858,6 +859,10 @@ func (w *worker) commitUncle(env *environment, uncle *types.Header) error {
+ 	if w.isTTDReached(env.header) {
+ 		return errors.New("ignore uncle for beacon block")
+ 	}
++	// Pallas (patch 0004): blocks carry no uncles.
++	if pallas.IsPallasChainID(w.chainConfig.GetChainID()) {
++		return errors.New("uncles are disabled on Pallas networks")
++	}
+ 	hash := uncle.Hash()
+ 	if _, exist := env.uncles[hash]; exist {
+ 		return errors.New("uncle not unique")
+diff --git a/params/mutations/rewards.go b/params/mutations/rewards.go
+index 9c7eef6..5ae6edd 100644
+--- a/params/mutations/rewards.go
++++ b/params/mutations/rewards.go
+@@ -19,6 +19,7 @@ import (
+ 	"math/big"
+ 
+ 	"github.com/ethereum/go-ethereum/core/state"
++	"github.com/ethereum/go-ethereum/consensus/pallas"
+ 	"github.com/ethereum/go-ethereum/core/types"
+ 	"github.com/ethereum/go-ethereum/params"
+ 	"github.com/ethereum/go-ethereum/params/types/ctypes"
+@@ -35,6 +36,14 @@ var (
+ // The total reward consists of the static block reward and rewards for
+ // included uncles. The coinbase of each uncle block is also calculated.
+ func GetRewards(config ctypes.ChainConfigurator, header *types.Header, uncles []*types.Header) (*uint256.Int, []*uint256.Int) {
++	// Pallas (patch 0004): fixed halving schedule, no uncle rewards.
++	if pallas.IsPallasChainID(config.GetChainID()) {
++		uncleRewards := make([]*uint256.Int, len(uncles))
++		for i := range uncleRewards {
++			uncleRewards[i] = new(uint256.Int)
++		}
++		return pallas.BlockReward(header.Number), uncleRewards
++	}
+ 	if config.IsEnabled(config.GetEthashECIP1017Transition, header.Number) {
+ 		return ecip1017BlockReward(config, header, uncles)
+ 	}

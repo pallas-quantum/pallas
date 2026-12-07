@@ -3,19 +3,25 @@
 | Path | Contents |
 |---|---|
 | `pqtx/` | Go implementation of the type-0x50 PQ transaction (tested against the JS reference vectors and NIST ACVP) |
-| `client/` | Fork of `etclabscore/core-geth` v1.12.23 on branch `pallas` (its own git repository, ignored by this repo) |
+| `patches/` | The fork as patch files against upstream core-geth v1.12.23 (LGPL-3.0 / GPL-3.0) |
+| `pending/` | Written but not active on any network (the base-fee split, waiting for a fork block) |
+| `build-client.sh` | Clones upstream, applies `patches/`, builds a static `geth` |
+| `client/` | Local working copy of the fork (its own git repository, ignored by this repo) |
 | `PATCHES.md` | Every change made to the upstream client, in order |
 
-## Getting the client
+## Getting the node
+
+Download a build from the [releases](https://github.com/pallas-quantum/pallas/releases)
+(Linux x86_64 / arm64, Windows, macOS arm64, with `SHA256SUMS`), or build it:
 
 ```sh
-git clone --depth 1 --branch v1.12.23 https://github.com/etclabscore/core-geth.git node/client
-cd node/client && git checkout -b pallas
-# then apply the patches listed in PATCHES.md (until the fork is published as its own repository)
-go build -o ../bin/geth ./cmd/geth
+bash node/build-client.sh                 # node/bin/geth for this machine
+bash node/build-client.sh dist linux/amd64 linux/arm64
 ```
 
-Requires Go >= 1.27 (for `crypto/mldsa`). Builds with `CGO_ENABLED=0`.
+Requires git and Go >= 1.27 (for `crypto/mldsa`). Builds with `CGO_ENABLED=0`.
+Releases come from `.github/workflows/node.yml` on a `node-v*` tag.
+Running a testnet node: https://pallas.re/docs/node-setup
 
 ## Running the devnet
 

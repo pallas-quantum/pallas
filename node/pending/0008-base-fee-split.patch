@@ -1,0 +1,90 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Pallas <dev@pallas.re>
+Date: Sat, 5 Dec 2026 13:37:22 +0700
+Subject: [PATCH] pallas: miner receives 30% of the base fee, the rest is
+ burned (patch 0008)
+
+floor(gasUsed * baseFee * 3000 / 10000) is credited to the coinbase on
+Pallas chain IDs; the mainnet share is fixed at the parameter freeze.
+---
+ consensus/pallas/pallas.go      | 22 ++++++++++++++++++++++
+ consensus/pallas/pallas_test.go | 18 ++++++++++++++++++
+ core/state_transition.go        |  6 ++++++
+ 3 files changed, 46 insertions(+)
+
+diff --git a/consensus/pallas/pallas.go b/consensus/pallas/pallas.go
+index c8863bf..3de2f2a 100644
+--- a/consensus/pallas/pallas.go
++++ b/consensus/pallas/pallas.go
+@@ -128,6 +128,28 @@ func CalcDifficulty(anchorTime uint64, anchorDifficulty *big.Int, parentNumber *
+ 	return d
+ }
+ 
++// BaseFeeMinerShareBps is the share of the burned base fee paid to the block's
++// miner, in basis points (ADR-0003, patch 0008). Devnet and testnet run the
++// proposed 3000 (30 %); the mainnet value is fixed at the parameter freeze from
++// testnet fee data. The rest of the base fee is burned.
++func BaseFeeMinerShareBps(chainID *big.Int) uint64 {
++	if !IsPallasChainID(chainID) {
++		return 0
++	}
++	return 3000
++}
++
++// BaseFeeMinerPart returns floor(gasUsed * baseFee * bps / 10000).
++func BaseFeeMinerPart(gasUsed uint64, baseFee *big.Int, bps uint64) *uint256.Int {
++	if baseFee == nil || baseFee.Sign() <= 0 || bps == 0 {
++		return new(uint256.Int)
++	}
++	bf, _ := uint256.FromBig(baseFee)
++	part := new(uint256.Int).Mul(uint256.NewInt(gasUsed), bf)
++	part.Mul(part, uint256.NewInt(bps))
++	return part.Div(part, uint256.NewInt(10000))
++}
++
+ // KeyRegistryAddress is the ownerless system contract that stores each
+ // rotated account's authentication-key hash (ADR-0004).
+ var KeyRegistryAddress = [20]byte{18: 0xae, 19: 0x01}
+diff --git a/consensus/pallas/pallas_test.go b/consensus/pallas/pallas_test.go
+index d4fe538..3988f43 100644
+--- a/consensus/pallas/pallas_test.go
++++ b/consensus/pallas/pallas_test.go
+@@ -115,3 +115,21 @@ func TestIsPallasChainID(t *testing.T) {
+ 		t.Error("nil chain ID must not be Pallas")
+ 	}
+ }
++
++func TestBaseFeeMinerPart(t *testing.T) {
++	// 45,044 gas at a 1 gwei base fee: 45,044 gwei burned in total, 30 % (13,513.2 -> floor) to the miner.
++	got := BaseFeeMinerPart(45_044, big.NewInt(1_000_000_000), BaseFeeMinerShareBps(big.NewInt(DevnetChainID)))
++	if want := uint256.NewInt(13_513_200_000_000); got.Cmp(want) != 0 {
++		t.Fatalf("miner part %v, want %v", got, want)
++	}
++	// Floor: 7 * 3 * 3000 / 10000 = 6.3 -> 6
++	if got := BaseFeeMinerPart(7, big.NewInt(3), 3000); got.Uint64() != 6 {
++		t.Fatalf("floor: got %v", got)
++	}
++	if BaseFeeMinerShareBps(big.NewInt(1)) != 0 {
++		t.Fatal("non-Pallas chain must keep the full burn")
++	}
++	if !BaseFeeMinerPart(1, nil, 3000).IsZero() || !BaseFeeMinerPart(1, big.NewInt(5), 0).IsZero() {
++		t.Fatal("zero cases")
++	}
++}
+diff --git a/core/state_transition.go b/core/state_transition.go
+index 0a1d606..8741d80 100644
+--- a/core/state_transition.go
++++ b/core/state_transition.go
+@@ -515,6 +515,12 @@ func (st *StateTransition) TransitionDb() (*ExecutionResult, error) {
+ 		fee := new(uint256.Int).SetUint64(st.gasUsed())
+ 		fee.Mul(fee, effectiveTipU256)
+ 		st.state.AddBalance(st.evm.Context.Coinbase, fee)
++		// Pallas: the miner receives a share of the base fee; the rest stays burned (patch 0008).
++		if eip1559f {
++			if bps := pallas.BaseFeeMinerShareBps(st.evm.ChainConfig().GetChainID()); bps > 0 {
++				st.state.AddBalance(st.evm.Context.Coinbase, pallas.BaseFeeMinerPart(st.gasUsed(), st.evm.Context.BaseFee, bps))
++			}
++		}
+ 	}
+ 
+ 	return &ExecutionResult{

@@ -31,11 +31,11 @@ Ethereum wallets cannot send on Pallas: they sign with ECDSA, and the chain acce
 
 ## Running a node
 
-The testnet is open: anyone can sync, mine and serve RPC. Build the node from [node/client](https://github.com/pallas-quantum/pallas/tree/main/node), then:
+The testnet is open: anyone can sync, mine and serve RPC. Download the node from [GitHub releases](https://github.com/pallas-quantum/pallas/releases) (or build it with `node/build-client.sh`); full steps are in [Node Setup](/docs/node-setup). In short:
 
 ```sh
-geth init --datadir ./pallas-testnet genesis.json
-geth --datadir ./pallas-testnet --networkid 382910 \
+geth init --datadir ./pallas-testnet genesis-testnet.json
+geth --datadir ./pallas-testnet --networkid 382910 --syncmode full \
   --bootnodes enode://e471dd97669862d9a1b5a9a41f0b7fe56e3d4c4f6a423d26ecfc02e5e56e0aadae03c6636cb87fe7fa8eec30b3eb4a0d4f993aef3057fe2b82e54a67123f7623@179.197.81.158:30303 \
   --mine --miner.etherbase <your Pallas address>
 ```

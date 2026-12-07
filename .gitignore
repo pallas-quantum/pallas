@@ -13,3 +13,6 @@ node/devnet/
 brand/*
 !brand/README.md
 website/public/brand/
+
+# Node build checkout (node/build-client.sh)
+node/.build/

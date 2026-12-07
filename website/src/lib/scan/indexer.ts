@@ -8,12 +8,12 @@
 import { networkConfig } from '../config';
 import type { PublicNet } from '../devnet';
 import { blockReward } from '../emission';
+import { minerShareBps } from '../feeSplit';
 import { hexToBigInt, hexToNumber } from '../format';
 import { RpcError, rpcBatch, rpcCall } from '../rpc';
 
 export const KEY_REGISTRY = '0x000000000000000000000000000000000000ae01';
 export const MLDSA_PRECOMPILE = '0x000000000000000000000000000000000000ae02';
-const MINER_SHARE_BPS = 3000n; // of the base fee; the rest is burned (docs/specs/tokenomics.md)
 const POLL_MS = 4000;
 const BATCH = 100;
 
@@ -29,7 +29,7 @@ export type BlockRow = {
   baseFee: bigint;
   difficulty: bigint;
   size: number;
-  reward: bigint; // block subsidy + tips + miner share of the base fee
+  reward: bigint; // block subsidy + tips + miner share of the base fee (after the fee-split fork)
   burned: bigint;
 };
 
@@ -143,7 +143,7 @@ function rewind(state: State, from: number) {
   }
 }
 
-async function ingest(state: State, url: string, from: number, to: number) {
+async function ingest(net: PublicNet, state: State, url: string, from: number, to: number) {
   const heights = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   const raws = (await rpcBatch(url, heights.map((h) => ({ method: 'eth_getBlockByNumber', params: ['0x' + h.toString(16), true] })), 20000)) as (Record<string, unknown> | null)[];
   const hashes: string[] = [];
@@ -201,7 +201,7 @@ async function ingest(state: State, url: string, from: number, to: number) {
       if (row.created) push(state.byAddress, row.created, i);
     });
     const feeTotal = gasUsed * baseFee;
-    const minerPart = (feeTotal * MINER_SHARE_BPS) / 10000n;
+    const minerPart = (feeTotal * minerShareBps(net, number)) / 10000n;
     const block: BlockRow = {
       number,
       hash: lower(raw.hash),
@@ -245,7 +245,7 @@ async function sync(net: PublicNet) {
     while (state.blocks.length <= head) {
       const from = state.blocks.length;
       const to = Math.min(head, from + BATCH - 1);
-      if (!(await ingest(state, url, from, to))) continue;
+      if (!(await ingest(net, state, url, from, to))) continue;
     }
     state.lastError = null;
   } catch (err) {

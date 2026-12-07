@@ -12,7 +12,7 @@ Fork branch: `pallas` in `node/client`.
 | 0005 | done | Type 0x50 (PallasTx, PallasSigner), only type on Pallas; binding via KeyRegistry slot; auth gas; RPC fields. First devnet transfer mined, gasUsed 45,044 | pq-transactions.md |
 | 0006 | done | KeyRegistry predeploy at 0x…AE01 in the devnet genesis (`contracts/keyregistry`, solc 0.8.28, London EVM): `rotate` with an ML-DSA proof by the new key, `freeze`. Node-side binding was already in 0005 | ADR-0004 |
 | 0007 | done | ML-DSA-65 verify precompile at 0x…AE02, Pallas chain IDs only; 4,500 gas + 6 per message word (155 µs vs 128 µs for ecrecover) | pq-transactions.md §8 |
-| 0008 | done | Base-fee split: the miner gets floor(gasUsed · baseFee · 3000 / 10000), the rest is burned (`pallas.BaseFeeMinerShareBps`) | ADR-0003 |
+| 0008 | pending (not on testnet or devnet) | Base-fee split: the miner gets floor(gasUsed · baseFee · 3000 / 10000), the rest is burned (`pallas.BaseFeeMinerShareBps`) | ADR-0003 |
 
 ## Verification log
 
@@ -27,4 +27,6 @@ Fork branch: `pallas` in `node/client`.
 | 2026-12-05 | Key rotation end-to-end (`reference/pq-tx/scripts/rotate-devnet.mjs`) | wrong-key and corrupted proofs revert; rotation 198,405 gas; old key rejected, new key accepted |
 | 2026-12-04 | Devnet end-to-end (`reference/pq-tx/scripts/send-devnet.mjs`) | 2.5 PAL transfer mined, gasUsed 45,044; wrong chain, bad signature, unauthorised key, low gas and type-0x02 rejected |
 
-Notes: `go.mod` raised to go 1.27 (loop-variable semantics change from go 1.22 applies module-wide).
+Notes: the running testnet and devnet were built from 0001–0007 (the binary predates the 0008 commit by six minutes). `node/patches` therefore stops at 0007 and 0008 waits in `node/pending/` until it is reworked to activate at a fork block. Checked on 2026-12-07: a node built from upstream plus `node/patches` synced the testnet from genesis to block 10,119 with identical block hashes and state roots; the same node with 0008 rejects block 11.
+
+`go.mod` raised to go 1.27 (loop-variable semantics change from go 1.22 applies module-wide).

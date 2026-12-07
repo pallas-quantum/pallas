@@ -1,12 +1,12 @@
 ---
 title: Mining
-status: planned
-summary: How Pallas mining will work. Mining opens with the public testnet.
+status: implemented
+summary: Mining on the public testnet with the Pallas node.
 ---
 
 # Mining
 
-> **Planned.** Mining opens on the public testnet in Phase 3. No mining software or pool is released yet.
+> **Open on the testnet.** Anyone can mine tPAL with the Pallas node: see [Node Setup](/docs/node-setup), step 4. tPAL has no value. No pool or external miner has been tested yet.
 
 ## What miners do
 
@@ -14,7 +14,7 @@ Miners assemble blocks of valid type-`0x50` transactions and search for an Ethas
 
 - the block reward (1 PAL in the first era, proposed);
 - all priority fees in the block;
-- the miner's share of the base fee (30%, proposed).
+- after the fee-split fork, 30% of the base fee (proposed; not active yet, the whole base fee is burned today).
 
 ## Software
 
