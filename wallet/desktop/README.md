@@ -16,8 +16,17 @@ code builds for Linux and macOS.
   reports a chain ID other than the selected network's, or if the network is
   switched while a transaction is being prepared.
 
-Testnet and devnet only. tPAL and devnet PAL have no value, and this code has not
-been audited.
+- **Elysium account ($PAL):** a second account on Kinetiq's Elysium L2 (chain 99901)
+  shows and sends $PAL (`0xac0f97f99169a5c3bf332d304f173bd3202dfb20`) and HYPE, which
+  pays the gas. Elysium is a standard EVM chain, so this account uses a **secp256k1
+  (ECDSA) key, which is not post-quantum**. It is derived from the same recovery seed
+  (HKDF-SHA256, `PALLAS-ELYSIUM-SECP256K1-v1`) and signs EIP-1559 transactions through
+  `https://rpc.elysium.kinetiq.xyz`. Before signing, the wallet checks the chain ID,
+  estimates gas on the node and checks the HYPE balance. The private key can be
+  exported (password required) to import the account into MetaMask or Rabby.
+
+tPAL and devnet PAL have no value. The Elysium account holds tokens with real value.
+None of this code has been audited.
 
 ## Build
 

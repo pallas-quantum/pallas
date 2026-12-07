@@ -10,6 +10,7 @@ import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as pq from '../../../website/src/lib/pqtx';
 import { decryptSeed, encryptSeed, isKeystore, type Keystore } from './keystore';
+import { ELYSIUM, PAL_TOKEN, ecAccountFromSeed, erc20BalanceOf, erc20Transfer, isValidAddress, signEip1559, type EcAccount } from './elysium';
 
 const SITE = (process.env.PALLAS_SITE ?? 'https://pallas.re').replace(/\/$/, '');
 
@@ -25,7 +26,7 @@ const TRANSFER_GAS = 60_000n; // a plain type-0x50 transfer uses 45,044
 const AUTO_LOCK_MS = 10 * 60 * 1000;
 const MIN_PASSWORD = 8;
 
-type Unlocked = { seed: Uint8Array; key: pq.KeyPair; address: string };
+type Unlocked = { seed: Uint8Array; key: pq.KeyPair; address: string; ely: EcAccount };
 let unlocked: Unlocked | null = null;
 let lockTimer: NodeJS.Timeout | null = null;
 let win: BrowserWindow | null = null;
@@ -64,13 +65,14 @@ function writeKeystore(ks: Keystore) {
 
 function accountFromSeed(seed: Uint8Array): Unlocked {
   const key = pq.keyPairFromSeed(pq.deriveKeySeed(seed, 0));
-  return { seed, key, address: '0x' + pq.toHex(pq.addressOf(key.publicKey)) };
+  return { seed, key, address: '0x' + pq.toHex(pq.addressOf(key.publicKey)), ely: ecAccountFromSeed(seed) };
 }
 
 function lock() {
   if (unlocked) {
     unlocked.seed.fill(0);
     unlocked.key.secretKey.fill(0);
+    unlocked.ely.secretKey.fill(0);
   }
   unlocked = null;
   if (lockTimer) clearTimeout(lockTimer);
@@ -101,20 +103,20 @@ function checkPassword(pw: unknown): string {
   return pw;
 }
 
-async function rpc(method: string, params: unknown[] = []): Promise<any> {
+async function rpc(method: string, params: unknown[] = [], endpoint: { rpc: string; name: string; key: string } = net): Promise<any> {
   let res: Response;
   try {
-    res = await fetch(net.rpc, {
+    res = await fetch(endpoint.rpc, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method, params }),
       signal: AbortSignal.timeout(10_000),
     });
   } catch {
-    throw new Error(`The ${net.name.toLowerCase()} is not reachable.`);
+    throw new Error(`The ${endpoint.name.toLowerCase()} is not reachable.`);
   }
   const body = await res.json().catch(() => null);
-  if (!body) throw new Error(`The ${net.key} RPC answered ${res.status}.`);
+  if (!body) throw new Error(`The ${endpoint.key} RPC answered ${res.status}.`);
   if (body.error) throw new Error(body.error.message ?? 'RPC error');
   return body.result;
 }
@@ -260,6 +262,102 @@ handle('faucet:request', async () => {
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error ?? 'The faucet did not answer.');
   return { hash: String(body.hash), amount: String(body.amount) };
+});
+
+// ---------- Elysium ($PAL) ----------
+// A separate ECDSA account on a live network where tokens have real value. Every send
+// re-checks the chain ID, estimates gas on the node and refuses if HYPE cannot cover the fee.
+
+const ELY_EP = { rpc: ELYSIUM.rpc, name: 'Elysium RPC', key: 'elysium' };
+const ely = (method: string, params: unknown[] = []) => rpc(method, params, ELY_EP);
+const word = (hex: string) => BigInt(hex === '0x' ? 0 : hex);
+
+async function elyMaxFee(): Promise<bigint> {
+  const latest = await ely('eth_getBlockByNumber', ['latest', false]);
+  // Arbitrum Orbit chains ignore the priority fee; pay none and leave headroom on the base fee.
+  return BigInt(latest?.baseFeePerGas ?? 0) * 2n;
+}
+
+handle('ely:info', async () => {
+  const account = requireUnlocked();
+  const a = account.ely.address;
+  const [chainId, hype, pal, maxFee] = await Promise.all([
+    ely('eth_chainId'),
+    ely('eth_getBalance', [a, 'latest']),
+    ely('eth_call', [{ to: PAL_TOKEN.address, data: erc20BalanceOf(a) }, 'latest']),
+    elyMaxFee(),
+  ]);
+  return {
+    address: a,
+    chainId: BigInt(chainId).toString(),
+    expectedChainId: ELYSIUM.chainId.toString(),
+    hype: BigInt(hype).toString(),
+    pal: word(pal).toString(),
+    maxFeePerGas: maxFee.toString(),
+    token: PAL_TOKEN.address,
+  };
+});
+
+handle('ely:send', async (asset: unknown, to: unknown, amountWei: unknown) => {
+  const account = requireUnlocked();
+  if (asset !== 'PAL' && asset !== 'HYPE') throw new Error('Unknown asset.');
+  const recipient = String(to ?? '').trim();
+  if (!isValidAddress(recipient)) throw new Error('The recipient is not a valid 0x address (check the capital letters).');
+  if (recipient.toLowerCase() === PAL_TOKEN.address) throw new Error('That is the token contract. Tokens sent there are lost.');
+  if (recipient.toLowerCase() === account.ely.address.toLowerCase()) throw new Error('That is your own Elysium address.');
+  if (typeof amountWei !== 'string' || !/^\d{1,40}$/.test(amountWei)) throw new Error('Invalid amount.');
+  const amount = BigInt(amountWei);
+  if (amount === 0n) throw new Error('Enter an amount above zero.');
+
+  const chainId = BigInt(await ely('eth_chainId'));
+  if (chainId !== ELYSIUM.chainId) throw new Error(`The Elysium RPC reports chain ${chainId}, not ${ELYSIUM.chainId}. Nothing was signed.`);
+  const from = account.ely.address;
+  const call = asset === 'PAL'
+    ? { to: PAL_TOKEN.address, value: 0n, data: erc20Transfer(recipient, amount) }
+    : { to: recipient, value: amount, data: new Uint8Array(0) };
+  const [nonce, hype, pal, maxFeePerGas] = await Promise.all([
+    ely('eth_getTransactionCount', [from, 'pending']),
+    ely('eth_getBalance', [from, 'latest']),
+    asset === 'PAL' ? ely('eth_call', [{ to: PAL_TOKEN.address, data: erc20BalanceOf(from) }, 'latest']) : Promise.resolve('0x0'),
+    elyMaxFee(),
+  ]);
+  if (asset === 'PAL' && word(pal) < amount) throw new Error('Not enough PAL.');
+  // eth_estimateGas also fails here if the token would reject the transfer.
+  const estimate = BigInt(await ely('eth_estimateGas', [{ from, to: call.to, value: '0x' + call.value.toString(16), data: '0x' + pq.toHex(call.data) }]));
+  const gasLimit = (estimate * 12n) / 10n;
+  if (call.value + gasLimit * maxFeePerGas > BigInt(hype)) throw new Error(`Not enough HYPE for the network fee${asset === 'HYPE' ? ' plus the amount' : ''}.`);
+
+  const { raw } = signEip1559(
+    { chainId, nonce: BigInt(nonce), maxPriorityFeePerGas: 0n, maxFeePerGas, gasLimit, to: call.to, value: call.value, data: call.data },
+    account.ely.secretKey,
+  );
+  const hash: string = await ely('eth_sendRawTransaction', [raw]);
+  return hash;
+});
+
+handle('ely:receipt', async (hash: unknown) => {
+  if (typeof hash !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(hash)) throw new Error('Invalid hash.');
+  const r = await ely('eth_getTransactionReceipt', [hash]);
+  return r ? { status: r.status === '0x1' ? 'success' : 'failed', block: BigInt(r.blockNumber).toString() } : null;
+});
+
+// The Elysium private key, for importing the account into MetaMask or Rabby. Needs the password.
+handle('ely:exportKey', async (password: unknown) => {
+  const ks = readKeystore();
+  if (!ks) throw new Error('No wallet on this computer.');
+  requireUnlocked();
+  const seed = await decryptSeed(ks, String(password ?? ''));
+  const acct = ecAccountFromSeed(seed);
+  seed.fill(0);
+  const hex = '0x' + pq.toHex(acct.secretKey);
+  acct.secretKey.fill(0);
+  return hex;
+});
+
+handle('open:elysium', (kind: unknown, id: unknown) => {
+  const ok = (kind === 'tx' && typeof id === 'string' && /^0x[0-9a-fA-F]{64}$/.test(id)) || (kind === 'address' && typeof id === 'string' && /^0x[0-9a-fA-F]{40}$/.test(id));
+  if (!ok) throw new Error('Nothing to open.');
+  return shell.openExternal(`${ELYSIUM.explorer}/${kind}/${id}`);
 });
 
 handle('clipboard:write', (text: unknown) => {

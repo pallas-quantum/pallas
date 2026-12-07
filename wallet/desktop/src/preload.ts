@@ -26,6 +26,11 @@ contextBridge.exposeInMainWorld('pallas', {
   copy: (text: string) => call('clipboard:write', text),
   openSite: (path: string) => call('open:site', path),
   openExplorer: (kind: 'tx' | 'address', id: string) => call('open:explorer', kind, id),
+  elyInfo: () => call('ely:info'),
+  elySend: (asset: 'PAL' | 'HYPE', to: string, amountWei: string) => call('ely:send', asset, to, amountWei),
+  elyReceipt: (hash: string) => call('ely:receipt', hash),
+  elyExportKey: (password: string) => call('ely:exportKey', password),
+  openElysium: (kind: 'tx' | 'address', id: string) => call('open:elysium', kind, id),
   networks: () => call('net:list'),
   setNetwork: (key: string) => call('net:set', key),
   onLocked: (fn: () => void) => {

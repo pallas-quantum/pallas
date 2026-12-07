@@ -55,12 +55,12 @@ p { margin: 0; color: var(--mist); }
 .seed { padding: 12px; border: 1px solid var(--rim-strong); font-size: 13px; color: var(--starlight); user-select: text; }
 .divider { border-top: 1px solid rgba(46, 19, 19, 0.8); padding-top: 16px; }
 
-input {
+input, select {
   width: 100%; padding: 8px 12px; border-radius: 3px; border: 1px solid var(--rim-strong);
   background: var(--abyss); color: var(--starlight); font: 13px Consolas, ui-monospace, monospace;
 }
 input::placeholder { color: var(--dusk); }
-input:focus { outline: none; border-color: var(--mist); }
+input:focus, select:focus { outline: none; border-color: var(--mist); }
 
 button { font: inherit; cursor: pointer; }
 .btn {
@@ -96,3 +96,5 @@ button { font: inherit; cursor: pointer; }
 .seg:hover { border-color: var(--volt); color: var(--starlight); }
 .seg.on { background: var(--volt); border-color: var(--volt); color: #fff; }
 .link.mono { font-size: 12px; text-decoration: underline; text-decoration-color: var(--rim-strong); text-underline-offset: 3px; }
+.stack { display: grid; gap: 16px; align-content: start; }
+.field.asset select { width: auto; min-width: 160px; }

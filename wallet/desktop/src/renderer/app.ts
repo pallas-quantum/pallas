@@ -22,6 +22,11 @@ type Api = {
   copy(text: string): Promise<void>;
   openSite(path: string): Promise<void>;
   onLocked(fn: () => void): void;
+  elyInfo(): Promise<ElyInfo>;
+  elySend(asset: 'PAL' | 'HYPE', to: string, amountWei: string): Promise<string>;
+  elyReceipt(hash: string): Promise<{ status: 'success' | 'failed'; block: string } | null>;
+  elyExportKey(password: string): Promise<string>;
+  openElysium(kind: 'tx' | 'address', id: string): Promise<void>;
 };
 
 const api = (window as unknown as { pallas: Api }).pallas;
@@ -442,9 +447,188 @@ function home() {
     ),
     msg,
     activityPanel,
+    elysiumPanel(msg),
   );
   draw();
   refresh();
+}
+
+// ---------- Elysium ($PAL) ----------
+// A second account on Kinetiq's Elysium L2 for $PAL. Unlike the Pallas account it signs
+// with ECDSA and moves tokens that have real value, so the panel says so up front.
+
+type ElyInfo = { address: string; chainId: string; expectedChainId: string; hype: string; pal: string; maxFeePerGas: string; token: string };
+const ELY_TRANSFER_GAS = 120_000n; // rough upper bound for the fee hint; the main process estimates the real figure
+
+function elysiumPanel(msg: HTMLElement): HTMLElement {
+  let ely: ElyInfo | null = null;
+  let failed = '';
+  const palEl = h('span', { class: 'balance' }, '— PAL');
+  const hypeEl = h('span', {}, '— HYPE');
+  const addrEl = h('span', { class: 'mono', style: 'color: var(--starlight)' }, '…');
+  const stateEl = h('span', { class: 'small muted' }, 'Connecting to Elysium…');
+  const feeEl = h('span', {}, '—');
+  const list = h('ul', { class: 'activity' });
+  const keyBox = h('div', { class: 'grid' });
+
+  const asset = h('select', {},
+    h('option', { value: 'PAL' }, 'PAL'),
+    h('option', { value: 'HYPE' }, 'HYPE (gas)'),
+  ) as HTMLSelectElement;
+  const to = h('input', { placeholder: '0x… (Elysium address)', spellcheck: 'false', autocomplete: 'off' }) as HTMLInputElement;
+  const amount = h('input', { placeholder: '100', inputmode: 'decimal', autocomplete: 'off' }) as HTMLInputElement;
+  const review = h('button', { class: 'btn primary', type: 'submit' }, 'Review') as HTMLButtonElement;
+  const maxBtn = h('button', { class: 'link', type: 'button' }, 'Max') as HTMLButtonElement;
+  const confirmBox = h('div', { class: 'grid' });
+  const clearConfirm = () => confirmBox.replaceChildren();
+  [asset, to, amount].forEach((el) => el.addEventListener('input', clearConfirm));
+  maxBtn.addEventListener('click', () => {
+    if (!ely) return;
+    // Max is offered for PAL only; HYPE has to keep enough back for the fee.
+    if (asset.value === 'PAL') amount.value = formatPal(BigInt(ely.pal), 18);
+    clearConfirm();
+  });
+
+  const form = h('form', { class: 'stack' },
+    h('label', { class: 'field asset' }, 'Asset', asset),
+    h('label', { class: 'field' }, 'Recipient', to),
+    h('label', { class: 'field' }, h('span', { class: 'row between' }, 'Amount', maxBtn), amount),
+    h('p', { class: 'small muted' }, 'Signed on this computer with ECDSA as an EIP-1559 transaction. Network fee in HYPE: about ', feeEl, ' HYPE, estimated again before signing.'),
+    h('div', {}, review),
+    confirmBox,
+  );
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    msg.textContent = '';
+    const sym = asset.value as 'PAL' | 'HYPE';
+    const recipient = to.value.trim();
+    const value = parsePal(amount.value);
+    if (!/^0x[0-9a-fA-F]{40}$/.test(recipient)) return say(msg, false, 'The recipient must be a 0x address of 40 hex characters.');
+    if (value === null || value === 0n) return say(msg, false, `Enter an amount in ${sym}.`);
+    if (ely && recipient.toLowerCase() === ely.address.toLowerCase()) return say(msg, false, 'That is your own Elysium address.');
+    if (ely && sym === 'PAL' && value > BigInt(ely.pal)) return say(msg, false, 'Not enough PAL.');
+    if (ely && BigInt(ely.hype) === 0n) return say(msg, false, 'This account has no HYPE. Every Elysium transaction pays its fee in HYPE; send a little HYPE to this address first.');
+    const go = h('button', { class: 'btn primary', type: 'button' }, 'Sign and send') as HTMLButtonElement;
+    go.addEventListener('click', () =>
+      busy(go, 'Signing…', async () => {
+        try {
+          const hash = await api.elySend(sym, recipient, value.toString());
+          activity.unshift({ net: 'elysium', hash, label: `Sent ${formatPal(value)} ${sym} to ${short(recipient)}`, status: 'pending' });
+          say(msg, true, `Submitted on Elysium: ${short(hash)}.`);
+          amount.value = '';
+          clearConfirm();
+          drawList();
+          poll();
+        } catch (err) {
+          say(msg, false, (err as Error).message);
+        }
+      }),
+    );
+    confirmBox.replaceChildren(
+      h('div', { class: 'seed grid', style: 'display:grid;gap:10px' },
+        h('p', {}, `Send ${formatPal(value, 18)} ${sym} on Elysium (chain 99901) to`),
+        h('span', { class: 'mono' }, recipient),
+        h('p', { class: 'small err' }, 'Real tokens. A transfer cannot be undone. Check the address character by character.'),
+        h('div', { class: 'row' }, go, h('button', { class: 'btn ghost', type: 'button', onclick: clearConfirm }, 'Cancel')),
+      ),
+    );
+  });
+
+  const keyBtn = h('button', { class: 'btn ghost' }, 'Export key for MetaMask') as HTMLButtonElement;
+  keyBtn.addEventListener('click', () => {
+    if (keyBox.childElementCount) return keyBox.replaceChildren();
+    const pw = h('input', { type: 'password', placeholder: 'Password' }) as HTMLInputElement;
+    const f = h('form', { class: 'row' }, pw, h('button', { class: 'btn ghost', type: 'submit' }, 'Show'));
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const key = await api.elyExportKey(pw.value);
+        keyBox.replaceChildren(
+          h('div', { class: 'seed' },
+            h('p', { class: 'small muted' }, 'Elysium private key. Anyone with it can take this account\'s PAL and HYPE. Import it in MetaMask or Rabby under "Import account". The recovery seed restores it as well.'),
+            h('span', { class: 'mono' }, key),
+            h('div', { class: 'row' }, h('button', { class: 'link', onclick: () => api.copy(key) }, 'Copy'), h('button', { class: 'link', onclick: () => keyBox.replaceChildren() }, 'Hide')),
+          ),
+        );
+      } catch (err) {
+        pw.value = '';
+        say(msg, false, (err as Error).message);
+      }
+    });
+    keyBox.replaceChildren(f);
+    pw.focus();
+  });
+
+  function drawList() {
+    const mine = activity.filter((a) => a.net === 'elysium');
+    list.replaceChildren(
+      ...mine.slice(0, 10).map((a) =>
+        h('li', {},
+          h('span', {}, a.label),
+          h('span', { class: 'meta' },
+            h('button', { class: 'link mono', title: 'Open in the Elysium explorer', onclick: () => api.openElysium('tx', a.hash) }, short(a.hash)),
+            h('span', { class: a.status === 'success' ? 'ok' : a.status === 'failed' ? 'err' : '' },
+              a.status === 'pending' ? 'pending' : a.status === 'success' ? `confirmed · block ${a.block}` : 'failed'),
+          ),
+        ),
+      ),
+    );
+  }
+
+  function draw() {
+    const ok = !!ely && ely.chainId === ely.expectedChainId;
+    if (ely) addrEl.textContent = ely.address;
+    palEl.textContent = ok && ely ? `${formatPal(BigInt(ely.pal))} PAL` : '— PAL';
+    hypeEl.textContent = ok && ely ? `${formatPal(BigInt(ely.hype), 8)} HYPE` : '— HYPE';
+    feeEl.textContent = ely ? formatPal(ELY_TRANSFER_GAS * BigInt(ely.maxFeePerGas), 8) : '—';
+    stateEl.textContent = failed ? failed : !ely ? 'Connecting to Elysium…' : ok ? 'Connected · Elysium mainnet, chain 99901' : `Wrong chain (${ely.chainId})`;
+    stateEl.className = `small ${failed || (ely && !ok) ? 'err' : ely ? 'ok' : 'muted'}`;
+    review.disabled = !ok;
+  }
+
+  const panel = h('div', { class: 'panel' },
+    h('div', { class: 'row between' }, h('h2', {}, 'Elysium · $PAL'), stateEl),
+    h('p', { class: 'small err' }, 'Live network with real value. This account uses an ECDSA key, which is not post-quantum, and this wallet has not been audited. Keep only small amounts here.'),
+    h('div', { class: 'grid2' },
+      h('div', { class: 'stack' },
+        h('div', { class: 'field' }, 'PAL balance', palEl),
+        h('div', { class: 'field' }, 'Gas balance', hypeEl),
+        h('div', { class: 'field' }, 'Elysium address',
+          h('span', { class: 'row' }, addrEl,
+            h('button', { class: 'link', onclick: () => ely && api.copy(ely.address) }, 'Copy'),
+            h('button', { class: 'link', onclick: () => ely && api.openElysium('address', ely.address) }, 'Explorer'))),
+        h('p', { class: 'small muted' }, 'Different from your Pallas address. Receive PAL and HYPE on Elysium here. Token: ',
+          h('span', { class: 'mono' }, short('0xac0f97f99169a5c3bf332d304f173bd3202dfb20'))),
+        h('div', { class: 'row' }, keyBtn),
+        keyBox,
+      ),
+      form,
+    ),
+    list,
+  );
+
+  let timer: number | null = null;
+  async function poll() {
+    if (!document.body.contains(panel)) { if (timer) clearInterval(timer); return; }
+    try {
+      ely = await api.elyInfo();
+      failed = '';
+    } catch (err) {
+      failed = (err as Error).message;
+    }
+    draw();
+    for (const a of activity.filter((x) => x.status === 'pending' && x.net === 'elysium')) {
+      try {
+        const r = await api.elyReceipt(a.hash);
+        if (r) { a.status = r.status; a.block = r.block; drawList(); }
+      } catch {}
+    }
+  }
+  draw();
+  drawList();
+  setTimeout(poll, 0);
+  timer = window.setInterval(poll, 10_000);
+  return panel;
 }
 
 async function boot() {
