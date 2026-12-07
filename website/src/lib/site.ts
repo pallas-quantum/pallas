@@ -42,3 +42,10 @@ export const PROTOCOL = {
   signatureBytes: 3309,
   transferBytes: 5344,
 } as const;
+
+/** $PAL launched on Montra (Elysium). A separate token, not the Pallas chain's native coin. */
+export const PAL_TOKEN = {
+  network: 'Elysium',
+  launchpad: 'Montra',
+  address: '0xac0f97f99169a5c3bf332d304f173bd3202dfb20',
+};

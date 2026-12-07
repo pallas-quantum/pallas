@@ -4,7 +4,8 @@ import { NetworkStatusPill } from '@/components/network';
 import { LinkButton, MILESTONE_TONE, Pill, Section } from '@/components/ui';
 import { getNetworkSnapshot, type NetworkSnapshot } from '@/lib/network';
 import { formatInt, shortHash, timeAgo } from '@/lib/format';
-import { PROTOCOL } from '@/lib/site';
+import { PAL_TOKEN, PROTOCOL } from '@/lib/site';
+import { CopyButton } from '@/components/CopyButton';
 import { ROADMAP, STATUS_LABEL } from '@/lib/roadmap';
 
 export const dynamic = 'force-dynamic';
@@ -108,6 +109,15 @@ export default async function HomePage() {
                 <LinkButton href="/docs" variant="secondary" className="bg-void/40 backdrop-blur-sm">
                   Read Documentation
                 </LinkButton>
+              </div>
+              <div className="grid max-w-lg gap-2 border-l-2 border-aether pl-4">
+                <span className="text-xs text-dusk">
+                  $PAL on {PAL_TOKEN.network} ({PAL_TOKEN.launchpad}) · contract address
+                </span>
+                <span className="flex flex-wrap items-center gap-3">
+                  <span className="break-all font-mono text-sm text-marble">{PAL_TOKEN.address}</span>
+                  <CopyButton text={PAL_TOKEN.address} label="Copy $PAL contract address" />
+                </span>
               </div>
             </div>
           </div>
