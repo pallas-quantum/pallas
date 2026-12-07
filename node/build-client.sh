@@ -7,6 +7,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 out="${1:-$here/bin}"; shift || true
+mkdir -p "$out" && out="$(cd "$out" && pwd)" # absolute: the build runs inside the upstream checkout
 src="${PALLAS_CLIENT_SRC:-$here/.build/core-geth}"
 UPSTREAM=https://github.com/etclabscore/core-geth.git
 TAG=v1.12.23
@@ -20,7 +21,6 @@ test "$(git rev-parse --short=7 HEAD^{commit})" = "$COMMIT" || { echo "unexpecte
 git -c user.name=Pallas -c user.email=dev@pallas.re am --quiet --keep-cr "$here"/patches/*.patch
 echo "source tree $(git rev-parse HEAD^{tree})"
 
-mkdir -p "$out"
 if [ $# -eq 0 ]; then
   CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$out/geth$(go env GOEXE)" ./cmd/geth
   echo "built $out/geth$(go env GOEXE)"
