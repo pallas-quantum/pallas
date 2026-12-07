@@ -15,7 +15,7 @@ export const DOC_GROUPS: { group: string; slugs: string[] }[] = [
   { group: 'Protocol', slugs: ['consensus', 'proof-of-work', 'cryptography', 'ml-dsa-65', 'transactions', 'account-model', 'tokenomics'] },
   { group: 'Operate', slugs: ['node-setup', 'mining', 'wallet'] },
   { group: 'Build', slugs: ['rpc', 'sdk'] },
-  { group: 'Networks', slugs: ['testnet', 'mainnet'] },
+  { group: 'Networks', slugs: ['testnet', 'mainnet', 'bridge'] },
 ];
 
 export const DOC_SLUGS = DOC_GROUPS.flatMap((g) => g.slugs);

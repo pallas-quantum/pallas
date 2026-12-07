@@ -72,3 +72,17 @@ Risk accepted: with blocks of up to about 1 MB, small or poorly connected miners
 ## ADR-0010 — Gas pricing for post-quantum data · Provisional (2026-12-05)
 
 Testnet launches with the measured values: a plain type-0x50 transfer costs 45,044 gas (signature and key bytes priced as calldata plus the authentication cost) and the `MLDSA65_VERIFY` precompile costs 4,500 gas + 6 per message word (155 µs per verification against 128 µs for `ecrecover`). Final values and the block gas limit are set from the Phase 4 throughput benchmarks before the mainnet freeze. Owner: the project owner.
+
+## ADR-0011 — Bridge from mainnet PAL to $PAL on Elysium · Proposed (2026-12-07)
+
+**Context.** $PAL is a fixed-supply ERC-20 on Kinetiq's Elysium L2 (chain 99901, `0xac0f97f99169a5c3bf332d304f173bd3202dfb20`), launched on Montra. PAL is the native Pallas coin, which has no mainnet yet. The testnet publishes that tPAL has no monetary value now or later, and the testnet faucet address holds most of the tPAL ever mined.
+
+| Option | For | Against |
+|---|---|---|
+| **A. One-way bridge for mainnet PAL only** | Keeps the tPAL promise. No premine-like conversion of faucet coins. Time to build and audit it. | Nothing to offer before mainnet |
+| B. One-off testnet snapshot | Rewards early testers | The project holds most tPAL; requires excluding it, per-address caps and revising published statements |
+| C. Permanent testnet bridge | — | Turns the faucet into a money source; contradicts "no value now or later" and the zero-premine stance |
+
+**Decision.** A. The bridge is one-way (PAL → $PAL), mainnet only, custodial, and pays from a fixed, published $PAL quota held by a multisig treasury. PAL received is burned. tPAL and devnet PAL are never eligible. Rate, quota, confirmation depth and caps are fixed and announced before mainnet launch; the service is audited before it holds $PAL. Design: `website/content/docs/bridge.md`. Owner: the project owner.
+
+**Would change it.** A trust-minimised bridge (for example a light client of Pallas PoW verified on Elysium) becoming practical, which would replace the custodial operator.

@@ -88,6 +88,7 @@ export const ROADMAP: Phase[] = [
     items: [
       { label: 'Genesis publication and launch coordination', status: 'planned' },
       { label: 'Wallets and explorer for mainnet', status: 'planned' },
+      { label: 'One-way bridge from PAL to $PAL on Elysium (fixed quota)', status: 'planned' },
     ],
     exitCriteria: 'Network running with independent operators.',
   },

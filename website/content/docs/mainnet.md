@@ -28,3 +28,7 @@ Mainnet launches only after all of the following:
 ## Fair launch
 
 The genesis block will commit to a recent public block hash from another chain. That proves nobody mined Pallas blocks before the genesis was announced.
+
+## Bridge to Elysium
+
+A one-way bridge from mainnet PAL to $PAL on Elysium is planned for launch, paying from a fixed, published quota. Testnet coins are not eligible. See [Bridge to Elysium](/docs/bridge).
